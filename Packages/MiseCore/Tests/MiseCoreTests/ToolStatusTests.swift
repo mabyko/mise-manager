@@ -92,9 +92,9 @@ struct ToolStatusTests {
         let python = PluginRow(
             name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "pypy3.11-7.3.19", "pypy3.10-7.3.19"],
             unusedVersions: ["pypy3.10-7.3.19", "pypy3.11-7.3.19"], status: .done)
-        #expect(ToolStatus.versionGroups(python).map(\.line) == ["3", nil])
+        #expect(ToolStatus.versionGroups(python).map(\.line) == ["3.12", nil])
         #expect(ToolStatus.cleanupCandidates(python).isEmpty)
-        #expect(ToolStatus.installedSeries(python).map(\.line) == ["3"])
+        #expect(ToolStatus.installedSeries(python).map(\.line) == ["3.12"])
     }
 
     @Test func theInspectorNeverOffersADowngradeOrTheGlobalVersion() {
@@ -177,6 +177,21 @@ struct ToolStatusTests {
         #expect(ToolStatus.isUnused(unknown, ["24.22.2"]) == nil)
         #expect(ToolStatus.versionGroups(unknown).first?.versions.map(\.isUnused) == [nil, nil, false, nil])
         #expect(ToolStatus.cleanupCandidates(with { $0.installedVersions = ["temurin-25.0.5", "temurin-21.0.12"] }).isEmpty)
+    }
+
+    @Test func pythonMinorReleasesAreSeparateLinesForCleanUpAndUpdates() {
+        let python = PluginRow(
+            name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "3.11.9"], unusedVersions: ["3.11.9"],
+            latestByLine: ["3.12": "3.12.16", "3.11": "3.11.14"], sameMajorLatest: "3.12.16", releaseLatest: "3.15.2", status: .done)
+        #expect(ToolStatus.versionGroups(python).map(\.line) == ["3.12", "3.11"])
+        #expect(ToolStatus.versionGroups(python).flatMap(\.versions).allSatisfy { !$0.isSuperseded })
+        #expect(ToolStatus.cleanupCandidates(python).isEmpty)
+        #expect(ToolStatus.installedSeries(python).map(\.update) == ["3.12.16", "3.11.14"])
+        // 3.15 is a new minor line: offered for review, never as the 3.12 line's routine update.
+        #expect(ToolStatus.update(python) == ToolUpdate(primary: "3.12.16", major: "3.15.2"))
+        let patches = PluginRow(
+            name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "3.12.7"], unusedVersions: ["3.12.7"], status: .done)
+        #expect(ToolStatus.cleanupCandidates(patches) == ["3.12.7"])
     }
 
     @Test func toolNamesSplitTheBackendPrefixForDisplay() {

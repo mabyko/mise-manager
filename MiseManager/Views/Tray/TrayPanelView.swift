@@ -263,7 +263,14 @@ private struct TrayCleanupAll: View {
             confirmation
         } else if !plan.isEmpty {
             offer
+        } else if blockedByUnknownUsage {
+            Text("mise가 사용 여부를 확인하지 못해 구버전을 정리할 수 없습니다.")
+                .font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    private var blockedByUnknownUsage: Bool {
+        state.plugins.contains { $0.unusedVersions == nil && ToolStatus.versionGroups($0).contains { $0.versions.contains(where: \.isSuperseded) } }
     }
 
     private var offer: some View {
@@ -429,8 +436,11 @@ private struct TrayToolBlock: View {
     /// The installed versions in their own inset panel, so they never read as the next tool's rows.
     private var versions: some View {
         // Vendor lines such as temurin-21 already show in the version itself; only numeric lines get a column.
-        let showSeries = groups.contains { $0.line.flatMap(UInt64.init) != nil }
+        let showSeries = groups.contains { $0.line?.first?.isNumber == true }
         return VStack(alignment: .leading, spacing: 8) {
+            if !tool.installedVersions.isEmpty, tool.unusedVersions == nil {
+                Text(DeleteCopy.unknownUsage).font(.caption).foregroundStyle(.orange)
+            }
             if tool.installedVersions.isEmpty {
                 Text("설치된 버전이 없습니다.").font(.caption).foregroundStyle(.secondary)
             } else if tool.installedVersions.contains(where: { $0 != tool.activeGlobalVersion }) {
@@ -440,7 +450,7 @@ private struct TrayToolBlock: View {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(group.versions.enumerated()), id: \.element.id) { index, item in
                         versionRow(
-                            item, series: showSeries ? (index == 0 ? group.line.map { UInt64($0) == nil ? "" : "\($0).x" } ?? "기타" : "") : nil,
+                            item, series: showSeries ? (index == 0 ? group.line.map { $0.first?.isNumber == true ? "\($0).x" : "" } ?? "기타" : "") : nil,
                             hasSiblings: group.hasSiblings)
                     }
                 }
@@ -490,10 +500,11 @@ private struct TrayToolBlock: View {
             }
             Button { deleting = [item.version]; cleaningUp = false } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
-                .disabled(checking || item.isGlobal)
+                .disabled(checking || item.isUnused != true)
                 .opacity(item.isGlobal ? 0 : 1)
-                .help("\(tool.name) \(item.version) 삭제")
+                .help(DeleteCopy.blocked(item.isUnused) ?? "\(tool.name) \(item.version) 삭제")
                 .accessibilityLabel("\(tool.name) \(item.version) 삭제")
+                .accessibilityHint(DeleteCopy.blocked(item.isUnused) ?? "")
                 .accessibilityHidden(item.isGlobal)
         }
     }
@@ -525,8 +536,8 @@ private struct TrayToolBlock: View {
 
     private func updateLine(_ item: UpdateItem) -> some View {
         let switches = item.kind == .series && state.seriesUpdateSwitchesGlobal(tool, item.to)
-        let line = Version.line(of: item.to)
-        let numeric = line.flatMap(UInt64.init) != nil
+        let line = Version.line(of: item.to, tool: tool.name)
+        let numeric = line?.first?.isNumber == true
         let series = item.kind == .major ? "새 major" : line.map { "\($0).x" } ?? ""
         let action = item.kind == .major ? "검토…" : (switches ? "설치·전환" : "설치")
         let hint = item.kind == .major ? "호환성 확인이 필요해 앱에서 검토합니다"

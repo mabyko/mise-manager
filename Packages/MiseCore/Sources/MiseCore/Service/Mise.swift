@@ -113,10 +113,12 @@ public struct Mise: Sendable {
             try await runOK(["ls", "--global", "--json"], fallback: "cannot read global tool versions").stdout)
     }
 
-    /// Installed versions that no tracked config or running process selects. Advisory only, so a
-    /// mise that cannot answer yields nil instead of failing the tool list.
+    /// Installed versions that no tracked config or running process selects. A mise that cannot
+    /// answer yields nil instead of failing the tool list. So does a warning: when mise fails to
+    /// resolve a config's tool it still exits 0 and lists that config's versions as prunable.
     func prunableVersions() async -> [String: [String]]? {
-        guard let result = try? await runner.runMise(["ls", "--prunable", "--json"]), result.exitCode == 0 else { return nil }
+        guard let result = try? await runner.runMise(["ls", "--prunable", "--json"]), result.exitCode == 0,
+              !result.stderr.contains("WARN") else { return nil }
         return try? Parsers.parseInstalledPlugins(result.stdout)
     }
 
@@ -180,12 +182,17 @@ public struct Mise: Sendable {
         return try await toolCommand(["install", "-y", spec], plugin: plugin, version: version, fallback: "failed to install \(spec)")
     }
 
-    /// Refuses to remove a version that is currently the global selection.
+    /// The last guard before `mise uninstall`: removes only a version mise reports unused right now.
+    /// Never the global selection, never one a tracked config selects, and nothing when mise cannot tell.
     public func deleteVersion(plugin: String, version: String) async throws -> UpdateResult {
         if try await globalPlugins()[plugin]?.contains(version) == true {
             throw MiseError("cannot delete active global version")
         }
         let spec = "\(plugin)@\(version)"
+        guard let prunable = await prunableVersions() else {
+            throw MiseError("mise could not tell whether \(spec) is in use; not deleted")
+        }
+        guard prunable[plugin]?.contains(version) == true else { throw MiseError("\(spec) is in use; not deleted") }
         return try await toolCommand(["uninstall", "-y", spec], plugin: plugin, version: version, fallback: "failed to uninstall \(spec)")
     }
 

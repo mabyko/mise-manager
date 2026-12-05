@@ -49,7 +49,7 @@ extension AppState {
         }
         updatePlugin(row.name) { $0.status = .checking }
         do {
-            let lines = Set((row.installedVersions + [base]).compactMap(Version.line(of:))).sorted()
+            let lines = Set((row.installedVersions + [base]).compactMap { Version.line(of: $0, tool: row.name) }).sorted()
             let result = try await mise.checkPluginUpdates(plugin: row.name, baseVersion: base, lines: lines, includeChannels: false)
             updatePlugin(row.name) {
                 $0.latestByLine = result.latestByLine
@@ -131,7 +131,7 @@ extension AppState {
     /// anything else is re-checked, so a cached 22.15 is never offered as a same-major update for
     /// 20.x and a newly installed line is not left without mise's answer.
     func settlePlugin(before: PluginRow, row: PluginRow) async {
-        func lines(_ plugin: PluginRow) -> Set<String> { Set(plugin.installedVersions.compactMap(Version.line(of:))) }
+        func lines(_ plugin: PluginRow) -> Set<String> { Set(plugin.installedVersions.compactMap { Version.line(of: $0, tool: plugin.name) }) }
         if before.status == .done && before.baseVersion == row.baseVersion && lines(row).isSubset(of: lines(before)) {
             updatePlugin(row.name) { $0.status = .done; $0.error = nil }
         } else {
@@ -183,7 +183,7 @@ extension AppState {
 
     public func seriesUpdateSwitchesGlobal(_ plugin: PluginRow, _ version: String) -> Bool {
         settings.switchGlobalAfterUpdate
-            && plugin.activeGlobalVersion.flatMap(Version.line(of:)).map { $0 == Version.line(of: version) } == true
+            && plugin.activeGlobalVersion.flatMap { Version.line(of: $0, tool: plugin.name) }.map { $0 == Version.line(of: version, tool: plugin.name) } == true
     }
 
     /// Series updates install only; the global default moves only when the setting says so.

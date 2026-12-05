@@ -188,6 +188,19 @@ import Testing
         #expect(state.plugin("node")?.checkedVersions == 3)
     }
 
+    @Test func pythonIsCheckedPerMinorLine() async {
+        let (runner, state) = setup()
+        runner.installed([("python", "3.12.8", ["3.12.8", "3.11.9"])])
+        runner.reply("ls-remote python --json", #"["3.11.9","3.12.8","3.12.16","3.15.2"]"#)
+        runner.latest("python", ["3.12": "3.12.16", "3.11": "3.11.14", "3": "3.15.2"], overall: "3.15.2")
+        state.plugins = [PluginRow(name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "3.11.9"])]
+        await state.retryCheck("python")
+        #expect(runner.count("latest python@3.12") == 1)
+        #expect(runner.count("latest python@3.11") == 1)
+        #expect(runner.count("latest python@3") == 0)
+        #expect(state.plugin("python")?.sameMajorLatest == "3.12.16")
+    }
+
     @Test func retryReconcilesVersionsFromMiseBeforeCheckingAndKeepsARefreshFailure() async {
         let (runner, state) = setup()
         state.plugins = [row { $0.status = .error; $0.error = "refresh failed after success - ls exploded" }]
@@ -219,6 +232,7 @@ import Testing
 
         state.plugins = [row { $0.activeGlobalVersion = nil; $0.installedVersions = ["22.14.0"] }]
         runner.installed([])
+        runner.reply("ls --prunable --json", #"{"node":[{"version":"22.14.0"}]}"#)
         await state.deleteInstalledVersion("node", "22.14.0")
         #expect(runner.count("uninstall -y node@22.14.0") == 1)
         #expect(state.plugin("node") == nil)
@@ -233,6 +247,7 @@ import Testing
         #expect(state.pendingDelete == PendingDelete(pluginName: "node", versions: ["22.13.0", "22.12.0"], cleanup: true))
 
         runner.installed([("node", "22.14.0", ["22.14.0", "20.9.0"])])
+        runner.reply("ls --prunable --json", #"{"node":[{"version":"22.13.0"},{"version":"22.12.0"},{"version":"20.9.0"}]}"#)
         await state.deleteInstalledVersions("node", ["22.13.0", "22.12.0"])
         #expect(runner.count("uninstall -y node@22.13.0") == 1)
         #expect(runner.count("uninstall -y node@22.12.0") == 1)
@@ -266,14 +281,39 @@ import Testing
         #expect(!runner.called(prefix: "uninstall -y node@22.13.0"))
         #expect(state.logs.contains { $0.contains("deleted 22.12.0.") })
 
-        // The same versions as an explicit single delete are the user's call and go through.
+        // A single delete gets the same answer: mise reports 22.13.0 in use, so it stays.
         await state.deleteInstalledVersions("node", ["22.13.0"])
-        #expect(runner.count("uninstall -y node@22.13.0") == 1)
+        #expect(!runner.called(prefix: "uninstall -y node@22.13.0"))
+        #expect(state.plugin("node")?.error == "node@22.13.0 is in use; not deleted")
 
         runner.reply("ls --prunable --json", #"{}"#)
         await state.deleteInstalledVersions("node", ["22.12.0"], cleanup: true)
         #expect(runner.count("uninstall -y node@22.12.0") == 1)
         #expect(state.logs.contains { $0.contains("nothing left to clean up.") })
+    }
+
+    @Test func deletingRequiresMiseToReportTheVersionUnusedWithoutWarnings() async {
+        let (runner, state) = setup()
+        state.plugins = [row { $0.installedVersions = ["22.14.0", "20.9.0"] }]
+        runner.installed([("node", "22.14.0", ["22.14.0", "20.9.0"])])
+
+        // mise cannot answer at all: nothing is deleted.
+        runner.fail("ls --prunable --json", "unexpected argument '--prunable'")
+        await state.deleteInstalledVersion("node", "20.9.0")
+        #expect(!runner.called(prefix: "uninstall"))
+        #expect(state.plugin("node")?.error == "mise could not tell whether node@20.9.0 is in use; not deleted")
+
+        // mise warns that it could not resolve a config, so its prunable list may include versions in use.
+        runner.queue("ls --prunable --json", [CommandResult(
+            stdout: #"{"node":[{"version":"20.9.0"}]}"#, stderr: "mise WARN Failed to resolve tool version list for node", exitCode: 0)])
+        await state.deleteInstalledVersion("node", "20.9.0")
+        #expect(!runner.called(prefix: "uninstall"))
+        #expect(state.plugin("node")?.unusedVersions == nil)
+        #expect(ToolStatus.versionGroups(state.plugin("node")!).flatMap(\.versions).map(\.isUnused) == [false, nil])
+
+        runner.reply("ls --prunable --json", #"{"node":[{"version":"20.9.0"}]}"#)
+        await state.deleteInstalledVersion("node", "20.9.0")
+        #expect(runner.count("uninstall -y node@20.9.0") == 1)
     }
 
     @Test func cleanUpAllPlansOnlyUnusedSupersededVersionsAndReportsWhatIsLeft() async {

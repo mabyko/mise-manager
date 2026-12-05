@@ -95,6 +95,7 @@ struct ToolDetail: View {
         if tool.installedVersions.isEmpty {
             Text("설치된 버전이 없습니다.").foregroundStyle(.secondary)
         } else {
+            if tool.unusedVersions == nil { Text(DeleteCopy.unknownUsage).foregroundStyle(.orange) }
             ForEach(groups) { groupCard($0) }
         }
 
@@ -190,8 +191,10 @@ struct ToolDetail: View {
             if !item.isGlobal {
                 Button("전역으로 사용") { Task { await state.useInstalledVersion(tool.name, item.version) } }.disabled(disabled)
                 Button("삭제…", role: .destructive) { state.requestDelete(tool.name, item.version) }
-                    .disabled(disabled)
+                    .disabled(disabled || item.isUnused != true)
+                    .help(DeleteCopy.blocked(item.isUnused) ?? "\(tool.name) \(item.version) 삭제")
                     .accessibilityLabel("\(tool.name) \(item.version) 삭제")
+                    .accessibilityHint(DeleteCopy.blocked(item.isUnused) ?? "")
             }
         }
         .controlSize(.small)

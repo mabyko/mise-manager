@@ -37,14 +37,23 @@ struct VersionTests {
     }
 
     @Test func aLineIsTheMajorOrAPlainVendorAndMajor() {
-        #expect(Version.line(of: "24.22.3") == "24")
-        #expect(Version.line(of: "3.50.0-stable") == "3")
-        #expect(Version.line(of: "22.0.0-rc1") == "22")
-        #expect(Version.line(of: "temurin-21.0.12+101.0.LTS") == "temurin-21")
-        #expect(Version.line(of: "corretto-21.0.13.0.11") == "corretto-21")
-        #expect(Version.line(of: "zulu-jre-javafx-21.54.109.0") == "zulu-jre-javafx-21")
-        #expect(Version.line(of: "graalvm-community-25.0.3") == "graalvm-community-25")
-        #expect(Version.line(of: "openjdk-21") == "openjdk-21")
+        #expect(Version.line(of: "24.22.3", tool: "node") == "24")
+        #expect(Version.line(of: "3.50.0-stable", tool: "node") == "3")
+        #expect(Version.line(of: "22.0.0-rc1", tool: "node") == "22")
+        #expect(Version.line(of: "temurin-21.0.12+101.0.LTS", tool: "node") == "temurin-21")
+        #expect(Version.line(of: "corretto-21.0.13.0.11", tool: "node") == "corretto-21")
+        #expect(Version.line(of: "zulu-jre-javafx-21.54.109.0", tool: "node") == "zulu-jre-javafx-21")
+        #expect(Version.line(of: "graalvm-community-25.0.3", tool: "node") == "graalvm-community-25")
+        #expect(Version.line(of: "openjdk-21", tool: "node") == "openjdk-21")
+    }
+
+    @Test func pythonAndRubyLinesAreTheMinorRelease() {
+        #expect(Version.line(of: "3.12.8", tool: "python") == "3.12")
+        #expect(Version.line(of: "3.11.9", tool: "core:python") == "3.11")
+        #expect(Version.line(of: "3.4.2", tool: "ruby") == "3.4")
+        #expect(Version.line(of: "3.15.0rc1", tool: "python") == "3.15")
+        #expect(Version.line(of: "3", tool: "python") == "3")
+        #expect(Version.line(of: "3.12.8", tool: "node") == "3")
     }
 
     @Test func namesThatMiseWouldMatchAcrossRuntimesHaveNoLine() {
@@ -55,7 +64,7 @@ struct VersionTests {
             "liberica-nik-openjdk17-23.0.2+3", "liberica-8u412+9", "kona-21.0.13.b1", "jetbrains-21.0.2-b375.1",
             "temurin-21.0.13-ea", "nightly-2026-11-12", "stable", "lts", "system", "ref:abc123", "path:/opt/node20", "/opt/node20",
         ] {
-            #expect(Version.line(of: version) == nil, "\(version)")
+            #expect(Version.line(of: version, tool: "python") == nil, "\(version)")
         }
     }
 
