@@ -145,23 +145,24 @@ public struct Mise: Sendable {
         Parsers.trimmedLines(try await runOK(["latest", request], fallback: "failed to resolve the latest \(request)").stdout).last
     }
 
-    /// One remote listing, then mise's latest for every installed line and for the tool overall.
-    /// Any failed query becomes the row's error: a tool is never reported up to date on partial answers.
+    /// mise's latest for every installed line and for the tool overall. Any failed `latest` becomes
+    /// the row's error: a tool is never reported up to date on partial answers. The remote listing
+    /// (hundreds of KB for java) only feeds the pre-release candidate, so it is fetched only when
+    /// pre-releases are shown, and its failure only hides that candidate.
     public func checkPluginUpdates(
-        plugin: String, baseVersion: String, lines: [String], includeChannels: Bool
+        plugin: String, baseVersion: String, lines: [String], includePrereleases: Bool
     ) async throws -> PluginUpdateInfo {
-        let remote = try await runner.runMise(["ls-remote", plugin, "--json"])
-        guard remote.exitCode == 0 else {
-            return PluginUpdateInfo(
-                plugin: plugin, baseVersion: baseVersion,
-                error: Self.errOr(remote.stderr, "failed to fetch remote versions for \(plugin)"))
-        }
         do {
             var lineLatest: [String: String] = [:]
             for line in lines { lineLatest[line] = try await latest("\(plugin)@\(line)") }
+            let releaseLatest = try await latest(plugin)
+            var remote = ""
+            if includePrereleases, let result = try? await runner.runMise(["ls-remote", plugin, "--json"]), result.exitCode == 0 {
+                remote = result.stdout
+            }
             return UpdatePlanner.plan(
-                plugin: plugin, baseVersion: baseVersion, includeChannels: includeChannels, remoteStdout: remote.stdout,
-                lineLatest: lineLatest, releaseLatest: try await latest(plugin))
+                plugin: plugin, baseVersion: baseVersion, remoteStdout: remote,
+                lineLatest: lineLatest, releaseLatest: releaseLatest)
         } catch let error as MiseError {
             return PluginUpdateInfo(plugin: plugin, baseVersion: baseVersion, error: error.message)
         }
@@ -199,10 +200,12 @@ public struct Mise: Sendable {
     // MARK: Plugin definitions
 
     public func outdatedPluginDefinitions() async throws -> [String] {
+        let plugins = Parsers.parsePluginInfoLines(
+            try await runOK(["plugins", "ls", "--user"], fallback: "cannot read installed plugins").stdout).map(\.name)
         let result = try await runOK(
             ["plugins", "ls", "--user", "--outdated"],
             fallback: "cannot check plugin updates; this mise version may not support --outdated")
-        return try Parsers.parseOutdatedPlugins(stdout: result.stdout, stderr: result.stderr)
+        return try Parsers.parseOutdatedPlugins(stdout: result.stdout, stderr: result.stderr, plugins: plugins)
     }
 
     public func installedPluginNames() async throws -> [String] {

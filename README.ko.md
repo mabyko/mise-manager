@@ -35,7 +35,7 @@
 - 원격 플러그인 정의를 검색하고 custom Git URL을 포함한 사용자 플러그인을 설치·수정·제거합니다.
 - mise의 플러그인 업데이트 명령으로 외부 플러그인 소스의 업데이트를 확인하고 적용합니다. Core plugin은 mise에 포함되며, 링크나 압축 파일로 설치한 플러그인은 Git 업데이트를 지원하지 않을 수 있습니다. 지원하지 않는 확인 방식이나 원격 조회 실패는 오류로 표시합니다.
 - mise 자체를 업데이트하고 실시간 stdout/stderr와 작업 로그를 확인합니다.
-- **설정**에서 앱을 열 때 업데이트 확인(기본 켜짐), 실행 중 1·6·24시간마다 확인(기본 꺼짐), 시스템·라이트·다크 테마, 프리릴리스 후보 표시를 선택합니다. 설정은 이 기기에 저장되며 업데이트를 자동으로 설치하지는 않습니다.
+- **설정**에서 앱을 열 때 업데이트 확인(기본 켜짐), 실행 중 1·6·24시간마다 확인(기본 24시간), 시스템·라이트·다크 테마, 프리릴리스 후보 표시를 선택합니다. 설정은 이 기기에 저장되며 업데이트를 자동으로 설치하지는 않습니다.
 
 ## 안전장치
 
@@ -93,7 +93,7 @@ Mise Manager는 설치된 `mise` 실행 파일에 런타임과 플러그인 관�
 | mise 업데이트 후보·정책 확인 | `mise settings get <key>`, `mise version --json` |
 | 설치·전역·미사용 도구 버전 조회 | `mise ls --installed --json`, `mise ls --global --json`, `mise ls --prunable --json` |
 | 계열별 최신 버전 확인 | `mise latest <tool>@<계열>`, `mise latest <tool>` |
-| 프리릴리스 후보 확인 | `mise ls-remote <tool> --json` |
+| 프리릴리스 후보 확인(표시할 때만) | `mise ls-remote <tool> --json` |
 | 도구 버전 설치 | `mise install -y <tool>@<version>` |
 | 전역 버전 선택 | `mise use -g -y <tool>@<version>` |
 | 도구 버전 제거 | `mise uninstall -y <tool>@<version>` |

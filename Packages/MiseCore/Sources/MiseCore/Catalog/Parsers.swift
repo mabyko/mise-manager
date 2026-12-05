@@ -93,15 +93,17 @@ enum Parsers {
         }
     }
 
-    /// `plugins ls --user --outdated`: an unreachable remote only warns on stderr, so anything on
-    /// stderr other than mise's own "all up to date" line is treated as a failure.
-    static func parseOutdatedPlugins(stdout: String, stderr: String) throws -> [String] {
-        if stderr.split(separator: "\n").contains(where: { line in
-            let t = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !t.isEmpty && t != "mise All plugins are up to date"
-        }) {
-            throw MiseError(stderr.trimmingCharacters(in: .whitespacesAndNewlines))
+    /// `plugins ls --user --outdated`: a plugin mise could not check only warns on stderr as
+    /// `WARN <plugin>: <error>`, so such a line, or any error, fails the check. Other warnings
+    /// (a config mise could not resolve, a deprecation) are not about plugins.
+    static func parseOutdatedPlugins(stdout: String, stderr: String, plugins: [String]) throws -> [String] {
+        let failures = stderr.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { line in
+            if line.hasPrefix("mise ERROR") { return true }
+            guard line.hasPrefix("mise WARN") else { return false }
+            let message = line.dropFirst("mise WARN".count).drop(while: \.isWhitespace)
+            return plugins.contains { message.hasPrefix("\($0):") }
         }
+        if !failures.isEmpty { throw MiseError(failures.joined(separator: "\n")) }
         // Piped output is a headerless table: name, URL, ref, local SHA, remote SHA.
         return stdout.split(separator: "\n").compactMap { $0.split(whereSeparator: \.isWhitespace).first.map(String.init) }
     }

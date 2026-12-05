@@ -8,7 +8,6 @@ import Testing
         let runner = FakeRunner()
         // What mise reports after an action: the new version landed on disk.
         runner.installed([("node", "22.14.0", ["22.15.0", "22.14.0"])])
-        runner.reply("ls-remote node --json", #"["22.15.0","24.0.0","22.14.0"]"#)
         runner.latest("node", ["22": "22.15.0"], overall: "24.0.0")
         let state = makeState(runner)
         state.plugins = [row()]
@@ -18,7 +17,7 @@ import Testing
     func row(_ patch: (inout PluginRow) -> Void = { _ in }) -> PluginRow {
         var row = PluginRow(
             name: "node", activeGlobalVersion: "22.14.0", installedVersions: ["22.14.0"],
-            sameMajorLatest: "22.15.0", releaseLatest: "24.0.0", checkedVersions: 10, status: .done)
+            sameMajorLatest: "22.15.0", releaseLatest: "24.0.0", status: .done)
         patch(&row)
         return row
     }
@@ -79,14 +78,13 @@ import Testing
         runner.installed([("node", "22.15.0", ["22.15.0", "22.14.0"])])
         await state.updateToVersion("node", "22.15.0")
         // The base moved (22.14 -> 22.15), so the candidates are re-checked against the new base.
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
         let node = state.plugin("node")
         #expect(node?.status == .done)
         #expect(node?.error == nil)
         #expect(node?.activeGlobalVersion == "22.15.0")
-        #expect(node?.checkedVersions == 3)
         #expect(state.logs[1].contains("updated to 22.15.0"))
-        #expect(state.logs[0].contains("checked 3 version(s), base=22.15.0"))
+        #expect(state.logs[0].contains("checked, base=22.15.0"))
     }
 
     @Test func aRefreshFailureAfterASuccessfulCommandIsReportedAsARefreshFailure() async {
@@ -104,7 +102,7 @@ import Testing
         let (runner, state) = setup()
         await state.installVersion("node", "24.0.0")
         #expect(runner.count("install -y node@24.0.0") == 1)
-        #expect(!runner.called(prefix: "ls-remote"))
+        #expect(!runner.called(prefix: "latest"))
         let node = state.plugin("node")
         #expect(node?.status == .done)
         #expect(node?.sameMajorLatest == "22.15.0")
@@ -118,7 +116,7 @@ import Testing
         runner.installed([("node", "22.14.0", ["24.0.0", "22.14.0"])])
         runner.latest("node", ["22": "22.15.0", "24": "24.1.0"], overall: "24.1.0")
         await state.installVersion("node", "24.0.0")
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
         let node = state.plugin("node")!
         #expect(node.status == .done)
         #expect(node.latestByLine == ["22": "22.15.0", "24": "24.1.0"])
@@ -129,7 +127,7 @@ import Testing
         await state.installVersion("node", "24.1.0")
         runner.installed([("node", "22.14.0", ["22.14.0"])])
         await state.deleteInstalledVersions("node", ["24.1.0", "24.0.0"])
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
     }
 
     @Test func aSeriesUpdateSwitchesTheGlobalVersionOnlyWithinItsOwnLine() {
@@ -148,10 +146,9 @@ import Testing
         let (runner, state) = setup()
         state.plugins = [row { $0.installedVersions = ["22.14.0", "20.19.0"] }]
         runner.installed([("node", "20.19.0", ["22.14.0", "20.19.0"])])
-        runner.reply("ls-remote node --json", #"["20.19.0","20.20.0","22.14.0","22.15.0","24.0.0"]"#)
         runner.latest("node", ["20": "20.20.0", "22": "22.15.0"], overall: "24.0.0")
         await state.useInstalledVersion("node", "20.19.0")
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
         // One query per installed line and one for the tool: checks only ever ask, never install.
         #expect(runner.calls.filter { $0.first == "latest" } == [["latest", "node@20"], ["latest", "node@22"], ["latest", "node"]])
         let node = state.plugin("node")!
@@ -167,7 +164,7 @@ import Testing
         runner.fail("use -g -y node@20.19.0", "use exploded")
         runner.installed([("node", "20.19.0", ["22.14.0", "20.19.0"])])
         await state.useInstalledVersion("node", "20.19.0")
-        #expect(!runner.called(prefix: "ls-remote"))
+        #expect(!runner.called(prefix: "latest"))
         let node = state.plugin("node")!
         #expect(node.status == .error)
         #expect(node.error == "use exploded")
@@ -181,17 +178,15 @@ import Testing
         let (runner, state) = setup()
         state.plugins = [row { $0.status = .error; $0.error = "network down" }]
         await state.installVersion("node", "22.15.0")
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
         #expect(state.logs[0].contains("base=22.14.0"))
         #expect(state.plugin("node")?.status == .done)
         #expect(state.plugin("node")?.error == nil)
-        #expect(state.plugin("node")?.checkedVersions == 3)
     }
 
     @Test func pythonIsCheckedPerMinorLine() async {
         let (runner, state) = setup()
         runner.installed([("python", "3.12.8", ["3.12.8", "3.11.9"])])
-        runner.reply("ls-remote python --json", #"["3.11.9","3.12.8","3.12.16","3.15.2"]"#)
         runner.latest("python", ["3.12": "3.12.16", "3.11": "3.11.14", "3": "3.15.2"], overall: "3.15.2")
         state.plugins = [PluginRow(name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "3.11.9"])]
         await state.retryCheck("python")
@@ -206,7 +201,7 @@ import Testing
         state.plugins = [row { $0.status = .error; $0.error = "refresh failed after success - ls exploded" }]
         await state.retryCheck("node")
         #expect(runner.count("ls --installed --json") == 1)
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
         #expect(state.logs[0].contains("base=22.14.0"))
         #expect(state.plugin("node")?.status == .done)
         #expect(state.plugin("node")?.error == nil)
@@ -216,7 +211,7 @@ import Testing
 
         runner.fail("ls --installed --json", "ls exploded again")
         await state.retryCheck("node")
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
         #expect(state.plugin("node")?.status == .error)
         #expect(state.plugin("node")?.error == "refresh failed - ls exploded again")
         #expect(!state.busy)
@@ -540,14 +535,13 @@ import Testing
         #expect(state.toolsLoaded)
         #expect(state.toolsError == "mise missing")
         #expect(!state.busy)
-        #expect(!runner.called(prefix: "ls-remote"))
+        #expect(!runner.called(prefix: "latest"))
 
         await state.reloadAndCheckTools()
         #expect(state.toolsError == nil)
-        #expect(runner.count("ls-remote node --json") == 1)
+        #expect(runner.count("latest node") == 1)
         let node = state.plugin("node")
         #expect(node?.status == .done)
-        #expect(node?.checkedVersions == 3)
         #expect(node?.installedVersions == ["22.15.0", "22.14.0"])
         #expect(!state.busy)
         #expect(state.progressLabel == Strings.checkComplete)

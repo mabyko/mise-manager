@@ -50,18 +50,17 @@ extension AppState {
         updatePlugin(row.name) { $0.status = .checking }
         do {
             let lines = Set((row.installedVersions + [base]).compactMap { Version.line(of: $0, tool: row.name) }).sorted()
-            let result = try await mise.checkPluginUpdates(plugin: row.name, baseVersion: base, lines: lines, includeChannels: false)
+            let result = try await mise.checkPluginUpdates(plugin: row.name, baseVersion: base, lines: lines, includePrereleases: settings.showPrereleases)
             updatePlugin(row.name) {
                 $0.latestByLine = result.latestByLine
                 $0.sameMajorLatest = result.sameMajorLatest
                 $0.releaseLatest = result.releaseLatest
                 $0.overallLatest = result.overallLatest
-                $0.checkedVersions = result.checkedVersions
                 $0.status = result.error == nil ? .done : .error
                 $0.error = result.error
             }
             addLog(result.error.map { "\(row.name): \($0)" }
-                ?? "\(row.name): checked \(result.checkedVersions) version(s), base=\(base).")
+                ?? "\(row.name): checked, base=\(base).")
         } catch {
             updatePlugin(row.name) { $0.status = .error; $0.error = error.localizedDescription }
             addLog("\(row.name): \(error.localizedDescription)")

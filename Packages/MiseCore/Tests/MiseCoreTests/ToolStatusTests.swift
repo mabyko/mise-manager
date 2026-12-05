@@ -5,7 +5,7 @@ import Testing
 struct ToolStatusTests {
     let node = PluginRow(
         name: "node", activeGlobalVersion: "22.14.0", installedVersions: ["22.14.0"],
-        sameMajorLatest: "22.15.0", releaseLatest: "24.0.0", overallLatest: "25.0.0-rc.1", checkedVersions: 10, status: .done)
+        sameMajorLatest: "22.15.0", releaseLatest: "24.0.0", overallLatest: "25.0.0-rc.1", status: .done)
 
     func with(_ patch: (inout PluginRow) -> Void) -> PluginRow {
         var row = node

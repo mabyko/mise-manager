@@ -27,8 +27,10 @@ extension AppState {
         intervalTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(hours * 3600))
-                guard !Task.isCancelled else { return }
-                await self?.checkAllUpdates()
+                // A check skipped because other work was running is retried once a minute until it runs.
+                while !Task.isCancelled, await self?.checkAllUpdates() == false {
+                    try? await Task.sleep(for: .seconds(60))
+                }
             }
         }
     }

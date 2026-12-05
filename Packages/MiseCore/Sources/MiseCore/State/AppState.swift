@@ -17,7 +17,6 @@ public struct PluginRow: Equatable, Sendable {
     public var sameMajorLatest: String?
     public var releaseLatest: String?
     public var overallLatest: String?
-    public var checkedVersions: Int
     public var status: PluginStatus
     public var error: String?
 
@@ -25,7 +24,7 @@ public struct PluginRow: Equatable, Sendable {
         name: String, activeGlobalVersion: String? = nil, installedVersions: [String] = [],
         unusedVersions: [String]? = nil, installPaths: [String: String] = [:],
         latestByLine: [String: String] = [:], sameMajorLatest: String? = nil, releaseLatest: String? = nil,
-        overallLatest: String? = nil, checkedVersions: Int = 0, status: PluginStatus = .idle, error: String? = nil
+        overallLatest: String? = nil, status: PluginStatus = .idle, error: String? = nil
     ) {
         self.name = name
         self.activeGlobalVersion = activeGlobalVersion
@@ -36,7 +35,6 @@ public struct PluginRow: Equatable, Sendable {
         self.sameMajorLatest = sameMajorLatest
         self.releaseLatest = releaseLatest
         self.overallLatest = overallLatest
-        self.checkedVersions = checkedVersions
         self.status = status
         self.error = error
     }
@@ -60,7 +58,6 @@ public struct PluginRow: Equatable, Sendable {
         sameMajorLatest = nil
         releaseLatest = nil
         overallLatest = nil
-        checkedVersions = 0
     }
 }
 

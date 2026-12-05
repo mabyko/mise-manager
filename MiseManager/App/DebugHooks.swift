@@ -75,17 +75,17 @@ extension AppDelegate {
         state.miseLatestLoaded = true
         state.miseLatestError = nil
         state.miseLatestCheckedAt = now
-        func row(_ name: String, _ global: String, _ installed: [String], _ byMajor: [String: String], _ same: String, _ release: String, _ overall: String?, _ checked: Int) -> PluginRow {
+        func row(_ name: String, _ global: String, _ installed: [String], _ byMajor: [String: String], _ same: String, _ release: String, _ overall: String?) -> PluginRow {
             PluginRow(name: name, activeGlobalVersion: global, installedVersions: installed, latestByLine: byMajor,
-                      sameMajorLatest: same, releaseLatest: release, overallLatest: overall, checkedVersions: checked, status: .done)
+                      sameMajorLatest: same, releaseLatest: release, overallLatest: overall, status: .done)
         }
         state.plugins = [
-            row("node", "26.0.0", ["26.0.0", "24.20.0", "24.19.0"], ["24": "24.21.0", "26": "26.1.0"], "26.1.0", "26.1.0", "27.0.0-rc.1", 860),
-            row("python", "3.12.8", ["3.12.8", "3.11.11"], ["3.12": "3.12.9", "3.11": "3.11.11"], "3.12.9", "3.13.2", nil, 248),
-            row("bun", "1.2.4", ["1.2.4"], ["1": "1.2.4"], "1.2.4", "1.2.4", nil, 214),
-            row("rust", "1.85.0", ["1.85.0"], ["1": "1.85.0"], "1.85.0", "1.85.0", nil, 152),
-            row("go", "1.24.0", ["1.24.0"], ["1": "1.24.0"], "1.24.0", "1.24.0", nil, 130),
-            row("ruby", "3.4.2", ["3.4.2"], ["3": "3.4.2"], "3.4.2", "3.4.2", nil, 133),
+            row("node", "26.0.0", ["26.0.0", "24.20.0", "24.19.0"], ["24": "24.21.0", "26": "26.1.0"], "26.1.0", "26.1.0", "27.0.0-rc.1"),
+            row("python", "3.12.8", ["3.12.8", "3.11.11"], ["3.12": "3.12.9", "3.11": "3.11.11"], "3.12.9", "3.13.2", nil),
+            row("bun", "1.2.4", ["1.2.4"], ["1": "1.2.4"], "1.2.4", "1.2.4", nil),
+            row("rust", "1.85.0", ["1.85.0"], ["1": "1.85.0"], "1.85.0", "1.85.0", nil),
+            row("go", "1.24.0", ["1.24.0"], ["1": "1.24.0"], "1.24.0", "1.24.0", nil),
+            row("ruby", "3.4.2", ["3.4.2"], ["3.4": "3.4.2"], "3.4.2", "3.4.2", nil),
         ]
         // What `mise ls --prunable` would report: only the older 24.x patch is unused.
         for index in state.plugins.indices { state.plugins[index].unusedVersions = index == 0 ? ["24.19.0"] : [] }
