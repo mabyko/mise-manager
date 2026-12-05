@@ -1,3 +1,4 @@
+import AppKit
 import MiseCore
 @testable import MiseManager
 import Testing
@@ -7,6 +8,13 @@ import Testing
     #expect(Version.major(of: "1.2.3") == 1)
 }
 
-@MainActor @Test func theTestHostSkipsTheStartupChecks() {
-    #expect(AppDelegate.hostsTests)
+/// Startup marks the app busy at once and logs as it loads; the test host must show neither.
+@MainActor @Test func theTestHostSkipsTheStartupChecks() async {
+    let delegate = AppDelegate()
+    delegate.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
+    for _ in 0..<10 { await Task.yield() }
+    let state = delegate.state
+    #expect(!state.busy)
+    #expect(!state.miseInstalledChecked)
+    #expect(state.logs.isEmpty)
 }
