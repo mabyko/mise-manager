@@ -21,12 +21,22 @@ struct ParsersTests {
     }
 
     @Test func pluginCheckParsesTablesButDoesNotHideRemoteFailures() throws {
+        let plugins = ["flutter", "zoxide"]
         #expect(try Parsers.parseOutdatedPlugins(
-            stdout: "node https://example.com/node main abc def\npython url main 123 456\n", stderr: "") == ["node", "python"])
-        #expect(try Parsers.parseOutdatedPlugins(stdout: "", stderr: "mise All plugins are up to date\n").isEmpty)
-        #expect(throws: MiseError.self) {
-            try Parsers.parseOutdatedPlugins(stdout: "", stderr: "mise WARN plugin: remote unavailable\nmise All plugins are up to date\n")
+            stdout: "node https://example.com/node main abc def\npython url main 123 456\n", stderr: "", plugins: plugins) == ["node", "python"])
+        #expect(try Parsers.parseOutdatedPlugins(stdout: "", stderr: "mise All plugins are up to date\n", plugins: plugins).isEmpty)
+        // mise reports a plugin it could not check as `WARN <name>: <error>`.
+        #expect(throws: MiseError("mise WARN  zoxide: remote unavailable")) {
+            try Parsers.parseOutdatedPlugins(stdout: "", stderr: "mise WARN  zoxide: remote unavailable\nmise All plugins are up to date\n", plugins: plugins)
         }
+        #expect(throws: MiseError.self) {
+            try Parsers.parseOutdatedPlugins(stdout: "", stderr: "mise ERROR git exited 128\n", plugins: plugins)
+        }
+        // A warning about something else, such as a config mise could not resolve, is not a plugin failure.
+        #expect(try Parsers.parseOutdatedPlugins(
+            stdout: "zoxide url main 123 456\n",
+            stderr: "mise WARN  Failed to resolve tool version list for flutter: no versions\nmise WARN  deprecated [legacy]: old setting\n",
+            plugins: plugins) == ["zoxide"])
     }
 
     @Test func globalVersionsPreserveEverySelectionAndRejectUnreadableData() throws {

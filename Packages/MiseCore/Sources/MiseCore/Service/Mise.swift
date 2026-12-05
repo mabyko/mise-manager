@@ -200,10 +200,12 @@ public struct Mise: Sendable {
     // MARK: Plugin definitions
 
     public func outdatedPluginDefinitions() async throws -> [String] {
+        let plugins = Parsers.parsePluginInfoLines(
+            try await runOK(["plugins", "ls", "--user"], fallback: "cannot read installed plugins").stdout).map(\.name)
         let result = try await runOK(
             ["plugins", "ls", "--user", "--outdated"],
             fallback: "cannot check plugin updates; this mise version may not support --outdated")
-        return try Parsers.parseOutdatedPlugins(stdout: result.stdout, stderr: result.stderr)
+        return try Parsers.parseOutdatedPlugins(stdout: result.stdout, stderr: result.stderr, plugins: plugins)
     }
 
     public func installedPluginNames() async throws -> [String] {
