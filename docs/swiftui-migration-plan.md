@@ -1,5 +1,7 @@
 # Mise Manager SwiftUI 전환 계획서
 
+> 역사 기록: 2026-09-11 전환 당시의 계획서입니다. 이후 코드와 다를 수 있으며(조회 시간 제한, 릴리스 확인 방식, 머지 상태 등), 현재 동작은 README와 CHANGELOG를 따릅니다.
+
 - 작성일: 2026-09-11
 - 대상: `mise-manager` 0.1.2 (Tauri 2 + Svelte 5 + Rust) → macOS 네이티브 (SwiftUI + AppKit, Swift 6)
 - 상태: Phase 0–5 구현 완료(2026-09-11, §11 권장안 적용). 남은 것은 §10 수동 체크리스트 통과, Developer ID 서명·공증, `main` 머지.

@@ -1,4 +1,6 @@
 // Tracked defaults: sacrificial bundle ID, no signing team.
-// Personal IDs and the signing team live in Local.xcconfig (git-ignored). See docs/swiftui-migration-plan.md §5.
+// Personal IDs and the signing team live in Local.xcconfig (git-ignored). See README "Bundle Identifier Safety".
 MISEMANAGER_BUNDLE_ID = forked.misemanager.local
+// Debug keeps its own settings domain and login item; an unconditional ID in Local.xcconfig still overrides this.
+MISEMANAGER_BUNDLE_ID[config=Debug] = forked.misemanager.local.dev
 #include? "Local.xcconfig"

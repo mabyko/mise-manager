@@ -106,7 +106,7 @@ Read-only mise queries have a 120-second time limit. A timeout is shown as an er
 
 The mise tab separates the latest published stable release from the version eligible for self-update. Eligibility comes from mise itself; the app displays `self_update.minimum_release_age`, then `minimum_release_age`, or the default `24h`. Newer releases still waiting appear separately in the mise and updates tabs, without increasing the update count. Manual and scheduled checks refresh eligibility, and confirmation checks the policy again without pinning a version or bypassing the delay. Publication dates come from mise's public `releases.tsv` index. Failed queries disable the update action; custom self-update repositories must be managed through the terminal. This applies to mise itself; tool and plugin updates keep their existing behavior.
 
-GUI apps start without the shell `PATH`, so mise is looked up through `MISE_BIN` and the usual install directories (`~/.local/bin`, `~/.mise/bin`, Homebrew, `/usr/local/bin`). One observable `AppState` drives both the window and the menu-bar panel; commands from the panel are checked against current state before execution.
+GUI apps start without the shell `PATH`, so mise is looked up through `MISE_BIN` and the usual install directories (`~/.local/bin`, `~/.mise/bin`, Homebrew, `/usr/local/bin`). For the same reason, `MISE_*` variables exported in a shell profile (such as `MISE_CONFIG_DIR` or `MISE_GLOBAL_CONFIG_FILE`) do not reach the app or the mise it runs, and plugin URL edits go to `$XDG_CONFIG_HOME/mise/config.toml` or `~/.config/mise/config.toml`. One observable `AppState` drives both the window and the menu-bar panel; commands from the panel are checked against current state before execution.
 
 Plugin updates invalidate cached tool candidates; run the full check again to refresh them. Older mise versions may not support `--outdated`. Package-manager installations that disable self-update must update mise through that package manager. Numeric lines are majors except for Python and Ruby, which follow minor releases; other tools cannot be switched to minor lines, and project-specific version pins are not tracked.
 
@@ -125,7 +125,7 @@ Plugin updates invalidate cached tool candidates; run the full check again to re
 
 ## Bundle Identifier Safety
 
-The tracked configuration intentionally uses the sacrificial identifier `forked.misemanager.local` and no signing team. Do not commit an organization or personal signing identifier.
+The tracked configuration intentionally uses the sacrificial identifier `forked.misemanager.local` (`forked.misemanager.local.dev` for Debug) and no signing team. Do not commit an organization or personal signing identifier.
 
 For a personal build, create the ignored file `Config/Local.xcconfig`:
 
