@@ -123,8 +123,17 @@ struct ToolDetail: View {
                 Button("다시 확인") { Task { await state.retryCheck(tool.name) } }.disabled(disabled)
             }
         case .checking, .updating, .deleting:
-            HStack(spacing: 8) { ProgressView().controlSize(.small); Text("\(state.toolOperations[tool.name] ?? label) · 작업 결과가 자동으로 반영됩니다.") }
-                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("\(state.toolOperations[tool.name] ?? label) · 작업 결과가 자동으로 반영됩니다.")
+                if state.toolActionCancellable(tool.name) {
+                    Button("취소") { state.cancelToolAction(tool.name) }
+                        .controlSize(.small)
+                        .help("mise 작업을 멈추고 지금까지 반영된 상태를 다시 읽습니다")
+                        .accessibilityLabel("\(tool.name) 작업 취소")
+                }
+            }
+            .foregroundStyle(.secondary)
         case .done where label == Strings.ToolStatus.latestStable:
             Text("현재 확인된 안정 버전 업데이트가 없습니다.").bold()
         case .done where tool.baseVersion.map(Version.isLinelessRuntime) == true:

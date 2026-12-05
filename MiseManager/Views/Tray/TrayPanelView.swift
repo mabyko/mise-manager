@@ -418,7 +418,16 @@ private struct TrayToolBlock: View {
             ForEach(updates) { item in updateLine(item) }
 
             if let operation = state.toolOperations[tool.name] {
-                Text(operation).font(.caption).foregroundStyle(.secondary).padding(.leading, 38)
+                HStack(spacing: 6) {
+                    Text(operation).foregroundStyle(.secondary)
+                    if state.toolActionCancellable(tool.name) {
+                        Button("취소") { state.cancelToolAction(tool.name) }
+                            .buttonStyle(.link)
+                            .accessibilityLabel("\(tool.name) 작업 취소")
+                    }
+                }
+                .font(.caption)
+                .padding(.leading, 38)
             }
 
             if expanded { versions }

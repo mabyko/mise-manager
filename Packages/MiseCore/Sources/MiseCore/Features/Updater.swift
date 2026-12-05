@@ -140,20 +140,27 @@ extension AppState {
 
     /// One mutation per tool, at most two tools at once; re-read the row from mise whether
     /// or not the command succeeded, so whatever mise actually did is what the table shows.
+    /// The action runs in its own task so `cancelToolAction` can stop it (and mise's process group).
     func runToolAction(
         _ name: String, status: PluginStatus, label: String,
-        action: () async throws -> Void, okLog: @autoclosure () -> String, failLog: () -> String
+        action: @escaping @MainActor () async throws -> Void, okLog: @autoclosure () -> String, failLog: () -> String
     ) async {
         guard !toolActionsDisabled(name), let before = plugin(name), !Task.isCancelled else { return }
         setBusy(false)
         toolOperations[name] = label
         updatePlugin(name) { $0.status = status }
+        let task = Task { try await action() }
+        toolTasks[name] = task
         defer {
             toolOperations[name] = nil
+            toolTasks[name] = nil
             liveOutputLine = ""
         }
         do {
-            try await action()
+            try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        } catch is CancellationError {
+            // What mise did before the stop is re-read below like any success.
+            addLog("\(name): cancelled.")
         } catch {
             // Best-effort re-read; the command error is what matters. A base that moved anyway
             // (partially applied command) must not keep stale candidates.
@@ -163,7 +170,7 @@ extension AppState {
             addLog("\(name): \(failLog()) - \(error.localizedDescription)")
             return
         }
-        addLog("\(name): \(okLog())")
+        if !task.isCancelled { addLog("\(name): \(okLog())") }
         do {
             if let row = try await refreshPlugin(name) { await settlePlugin(before: before, row: row) }
         } catch {
@@ -173,10 +180,20 @@ extension AppState {
         }
     }
 
+    /// Installs, updates and global switches can be stopped; a delete is left to finish.
+    public func toolActionCancellable(_ name: String) -> Bool {
+        toolTasks[name] != nil && plugin(name)?.status == .updating
+    }
+
+    public func cancelToolAction(_ name: String) {
+        guard toolActionCancellable(name) else { return }
+        toolTasks[name]?.cancel()
+    }
+
     public func installVersion(_ name: String, _ version: String) async {
         await runToolAction(
             name, status: .updating, label: Strings.installing("\(name)@\(version)"),
-            action: { _ = try await mise.install(plugin: name, version: version) },
+            action: { [self] in _ = try await mise.install(plugin: name, version: version) },
             okLog: "installed \(version).", failLog: { "install failed" })
     }
 
@@ -194,7 +211,7 @@ extension AppState {
     public func useInstalledVersion(_ name: String, _ version: String) async {
         await runToolAction(
             name, status: .updating, label: Strings.using("\(name)@\(version)"),
-            action: { try await switchGlobalVersion(name, version) },
+            action: { [self] in try await switchGlobalVersion(name, version) },
             okLog: "switched global version to \(version).", failLog: { "use failed" })
     }
 
@@ -203,7 +220,7 @@ extension AppState {
         var failLog = "install failed"
         await runToolAction(
             name, status: .updating, label: Strings.updating("\(name)@\(version)"),
-            action: {
+            action: { [self] in
                 _ = try await mise.install(plugin: name, version: version)
                 failLog = "installed \(version) but switching global failed"
                 toolOperations[name] = Strings.using("\(name)@\(version)")
@@ -231,7 +248,7 @@ extension AppState {
         await runToolAction(
             name, status: .deleting,
             label: versions.count == 1 ? Strings.deleting("\(name)@\(versions[0])") : Strings.deletingVersions(name, versions.count),
-            action: {
+            action: { [self] in
                 var targets = versions
                 if cleanup {
                     let candidates = try await refreshPlugin(name).map(ToolStatus.cleanupCandidates) ?? []

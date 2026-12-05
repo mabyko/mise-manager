@@ -394,6 +394,25 @@ import Testing
         #expect(runner.calls.isEmpty)
     }
 
+    @Test(.timeLimit(.minutes(1))) func aStuckInstallCanBeCancelledAndTheRowIsReReadFromMise() async {
+        let (runner, state) = setup()
+        let install = runner.pause("install -y node@22.15.0")
+        let task = Task { await state.updateToVersion("node", "22.15.0") }
+        for await _ in install.started {}
+        #expect(state.toolActionCancellable("node"))
+        #expect(!state.toolActionCancellable("bun"))
+
+        state.cancelToolAction("node")
+        await task.value
+        #expect(state.toolOperations.isEmpty)
+        #expect(!runner.called(prefix: "use -g"))
+        #expect(runner.count("ls --installed --json") == 1)
+        #expect(state.plugin("node")?.status == .done)
+        #expect(state.plugin("node")?.error == nil)
+        #expect(state.logs.contains { $0.contains("node: cancelled") })
+        #expect(!state.toolActionCancellable("node"))
+    }
+
     @Test(.timeLimit(.minutes(1))) func differentToolsRunTogetherAndKeepTheirOwnLocksAndResults() async {
         let (runner, state) = setup()
         state.plugins += ["bun", "python"].map {
