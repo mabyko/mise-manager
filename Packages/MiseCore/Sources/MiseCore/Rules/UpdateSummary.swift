@@ -19,6 +19,20 @@ public struct UpdateSummary: Equatable, Sendable {
     public let uncomparable: [String]
 }
 
+extension UpdateSummary {
+    /// `…` while checking, else the update count, else `!` when something needs a look.
+    public func menuBarTitle(checking: Bool) -> String {
+        checking ? "…" : !items.isEmpty ? "\(items.count)" : attention ? "!" : ""
+    }
+
+    /// Names the first failure, so a `!` is explained without opening the panel.
+    public func menuBarToolTip(checking: Bool) -> String {
+        let failure = errors.first.map { "확인 실패: " + String(($0.split(separator: "\n").first ?? "").prefix(80)) }
+        let detail = checking ? "확인 중" : failure ?? (attention ? "일부 항목 미확인" : "확인 완료")
+        return "Mise Manager · 업데이트 \(items.count)개 · \(detail)"
+    }
+}
+
 extension AppState {
     public var updateSummary: UpdateSummary {
         var items: [UpdateItem] = []

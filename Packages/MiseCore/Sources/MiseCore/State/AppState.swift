@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 public enum ActiveTab: String, Sendable, CaseIterable { case mise, updater, updates, logs, installs, settings }
-public enum PluginStatus: String, Sendable { case idle, checking, done, error, updating, deleting, skipped }
+public enum PluginStatus: String, Sendable { case idle, checking, done, error, updating, deleting }
 public enum MiseInstallMethod: String, Sendable { case sh, brew }
 
 /// One tool in the sidebar: what mise reports plus the last update check against it.
@@ -130,8 +130,7 @@ public enum PluginUrlDialog: Equatable, Sendable {
     /// Install directory → bytes on disk, filled in the background after the tool list loads.
     public internal(set) var versionSizes: [String: Int64] = [:]
 
-    public var toolsCheckedAt: String?
-    public var toolsCheckedDate: Date? { toolsCheckedAt.flatMap(Self.logFormatter.date(from:)) }
+    public var toolsCheckedAt: Date?
     public var updateCheckRunning = false
     public var outdatedPluginNames: [String] = []
     public var pluginUpdatesCheckedAt: String?
@@ -242,7 +241,8 @@ public enum PluginUrlDialog: Equatable, Sendable {
         return formatter
     }()
 
-    public static func nowLabel() -> String { logFormatter.string(from: Date()) }
+    public static func nowLabel() -> String { label(Date()) }
+    public static func label(_ date: Date) -> String { logFormatter.string(from: date) }
 
     public func addLog(_ message: String) {
         logs.insert("[\(Self.nowLabel())] \(message)", at: 0)

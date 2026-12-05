@@ -5,13 +5,19 @@ struct StatusBar: View {
     var state: AppState
 
     var body: some View {
+        let errors = state.updateSummary.errors
         HStack(spacing: 10) {
             if state.busy {
                 ProgressView().controlSize(.small)
             } else {
-                Circle().fill(.green).frame(width: 8, height: 8)
+                Circle().fill(errors.isEmpty ? Color.green : .red).frame(width: 8, height: 8).accessibilityHidden(true)
             }
             Text(state.progressLabel)
+            if !state.busy, !errors.isEmpty {
+                Button("확인 실패 \(errors.count)건") { state.activeTab = .updates }
+                    .buttonStyle(.link).foregroundStyle(.red)
+                    .help(errors.joined(separator: "\n"))
+            }
             if state.busy, !state.liveOutputLine.isEmpty {
                 Text(state.liveOutputLine)
                     .font(.caption.monospaced())

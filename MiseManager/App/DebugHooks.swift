@@ -66,7 +66,8 @@ extension AppDelegate {
     /// Reproducible example state for README screenshots (same fixture the 0.1.x browser preview used).
     private func loadSample() {
         let now = AppState.nowLabel()
-        state.settings.theme = .light
+        // Light for the README screenshots without overwriting the saved theme.
+        NSApp.appearance = NSAppearance(named: .aqua)
         state.miseVersion = "2026.8.12 macos-arm64"
         state.miseLoaded = true
         state.miseCurrentError = nil
@@ -90,7 +91,7 @@ extension AppDelegate {
         // What `mise ls --prunable` would report: only the older 24.x patch is unused.
         for index in state.plugins.indices { state.plugins[index].unusedVersions = index == 0 ? ["24.19.0"] : [] }
         state.toolsLoaded = true
-        state.toolsCheckedAt = now
+        state.toolsCheckedAt = Date()
         state.toolsError = nil
         state.outdatedPluginNames = ["flutter", "zoxide"]
         state.pluginUpdatesCheckedAt = now

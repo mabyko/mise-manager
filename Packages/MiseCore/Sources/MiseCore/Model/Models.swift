@@ -1,8 +1,6 @@
 import Foundation
 
-// Port of src-tauri/src/contracts.rs / src/shared/contracts.ts.
-
-public struct PluginSummary: Codable, Equatable, Sendable {
+public struct PluginSummary: Equatable, Sendable {
     public var name: String
     public var activeGlobalVersion: String?
     public var installedVersions: [String]
@@ -24,7 +22,7 @@ public struct PluginSummary: Codable, Equatable, Sendable {
     }
 }
 
-public struct PluginUpdateInfo: Codable, Equatable, Sendable {
+public struct PluginUpdateInfo: Equatable, Sendable {
     public var plugin: String
     public var baseVersion: String
     public var sameMajorLatest: String?
@@ -48,7 +46,7 @@ public struct PluginUpdateInfo: Codable, Equatable, Sendable {
     }
 }
 
-public struct UpdateResult: Codable, Equatable, Sendable {
+public struct UpdateResult: Equatable, Sendable {
     public var plugin: String
     public var targetVersion: String
     public var stdout: String
@@ -60,7 +58,7 @@ public struct UpdateResult: Codable, Equatable, Sendable {
     }
 }
 
-public struct PluginInstallResult: Codable, Equatable, Sendable {
+public struct PluginInstallResult: Equatable, Sendable {
     public var plugin: String
     public var stdout: String
 
@@ -70,7 +68,7 @@ public struct PluginInstallResult: Codable, Equatable, Sendable {
     }
 }
 
-public struct PluginDefinitionInfo: Codable, Equatable, Sendable {
+public struct PluginDefinitionInfo: Equatable, Sendable {
     public var name: String
     public var url: String?
     /// "tool_alias" | "mise_user" for installed user plugins; nil for remote listings.
@@ -83,7 +81,7 @@ public struct PluginDefinitionInfo: Codable, Equatable, Sendable {
     }
 }
 
-public struct MiseSelfUpdateResult: Codable, Equatable, Sendable {
+public struct MiseSelfUpdateResult: Equatable, Sendable {
     public var beforeVersion: String?
     public var afterVersion: String?
     public var stdout: String
@@ -97,7 +95,7 @@ public struct MiseSelfUpdateResult: Codable, Equatable, Sendable {
     }
 }
 
-public struct MiseInstallResult: Codable, Equatable, Sendable {
+public struct MiseInstallResult: Equatable, Sendable {
     public var success: Bool
     public var stdout: String
     public var stderr: String
