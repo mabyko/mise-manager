@@ -438,7 +438,7 @@ private struct TrayToolBlock: View {
         // Vendor lines such as temurin-21 already show in the version itself; only numeric lines get a column.
         let showSeries = groups.contains { $0.line?.first?.isNumber == true }
         return VStack(alignment: .leading, spacing: 8) {
-            if !tool.installedVersions.isEmpty, tool.unusedVersions == nil {
+            if tool.unusedVersions == nil, tool.installedVersions.contains(where: { $0 != tool.activeGlobalVersion }) {
                 Text(DeleteCopy.unknownUsage).font(.caption).foregroundStyle(.orange)
             }
             if tool.installedVersions.isEmpty {
