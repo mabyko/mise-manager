@@ -361,6 +361,16 @@ import Testing
         #expect(runner.count("uninstall -y node@22.12.0") == 2)
         #expect(state.bulkCleanup?.results.isEmpty == true)
         #expect(state.cleanupPlan.isEmpty)
+
+        // The version is removed but re-reading mise afterwards fails: it is not reported as kept.
+        state.plugins = [row { $0.installedVersions = ["22.14.0", "22.12.0"]; $0.unusedVersions = ["22.12.0"] }]
+        runner.queue("ls --installed --json", [
+            FakeRunner.ok(#"{"node":[{"version":"22.14.0"},{"version":"22.12.0"}]}"#),
+            FakeRunner.failure("ls exploded"),
+        ])
+        await state.cleanUpAll([PendingDelete(pluginName: "node", versions: ["22.12.0"], cleanup: true)])
+        #expect(runner.count("uninstall -y node@22.12.0") == 3)
+        #expect(state.bulkCleanup?.results.isEmpty == true)
     }
 
     @Test func installDirectoriesAreMeasuredInTheBackgroundAndForgottenWhenRemoved() async {

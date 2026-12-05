@@ -220,11 +220,13 @@ extension AppState {
     /// Deletes in order and stops at the first failure; the row is re-read either way.
     /// A clean-up was confirmed against an earlier read, so it re-reads mise first and deletes only
     /// the confirmed versions that are still candidates: never one that has since come into use.
-    public func deleteInstalledVersions(_ name: String, _ versions: [String], cleanup: Bool = false) async {
-        guard !toolActionsDisabled(name), let plugin = plugin(name), !versions.isEmpty else { return }
+    /// Returns the versions mise removed.
+    @discardableResult
+    public func deleteInstalledVersions(_ name: String, _ versions: [String], cleanup: Bool = false) async -> [String] {
+        guard !toolActionsDisabled(name), let plugin = plugin(name), !versions.isEmpty else { return [] }
         if let active = plugin.activeGlobalVersion, versions.contains(active) {
             addLog("\(name): cannot delete active global version \(active).")
-            return
+            return []
         }
         var deleted: [String] = []
         await runToolAction(
@@ -243,6 +245,7 @@ extension AppState {
             },
             okLog: deleted.isEmpty ? "nothing left to clean up." : "deleted \(deleted.joined(separator: ", ")).",
             failLog: { deleted.isEmpty ? "delete failed" : "delete failed after removing \(deleted.joined(separator: ", "))" })
+        return deleted
     }
 
     /// All tools share the same global config; only this short write step is serialized.
@@ -300,9 +303,10 @@ extension AppState {
         guard bulkCleanup?.running != true, !plan.isEmpty else { return }
         bulkCleanup = BulkCleanup(plan: plan)
         for item in plan {
-            await deleteInstalledVersions(item.pluginName, item.versions, cleanup: true)
+            let deleted = await deleteInstalledVersions(item.pluginName, item.versions, cleanup: true)
             let row = plugin(item.pluginName)
-            let kept = item.versions.filter { row?.installedVersions.contains($0) == true }
+            // A failed refresh leaves deleted versions in the row, so what mise removed decides.
+            let kept = item.versions.filter { !deleted.contains($0) && row?.installedVersions.contains($0) == true }
             if !kept.isEmpty {
                 bulkCleanup?.results.append(CleanupResult(
                     pluginName: item.pluginName, kept: kept, error: row?.status == .error ? row?.error : nil))
