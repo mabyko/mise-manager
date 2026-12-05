@@ -160,6 +160,8 @@ public enum PluginUrlDialog: Equatable, Sendable {
     public var logs: [String] = []
     var globalBusy = false
     public internal(set) var toolOperations: [String: String] = [:]
+    /// The running action of each tool in `toolOperations`, for cancelling it.
+    var toolTasks: [String: Task<Void, Error>] = [:]
     public var busy: Bool { globalBusy || !toolOperations.isEmpty }
     @ObservationIgnored var globalVersionChanging = false
     @ObservationIgnored var globalVersionWaiters: [CheckedContinuation<Void, Never>] = []
