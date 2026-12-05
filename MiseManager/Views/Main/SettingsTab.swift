@@ -37,7 +37,7 @@ struct SettingsTab: View {
                 }
                 Toggle(isOn: $settings.showPrereleases) {
                     Text("프리릴리스 후보 표시")
-                    Text("정식 출시 전 버전은 별도 후보로 표시합니다.")
+                    Text("정식 출시 전 버전은 별도 후보로 표시합니다. 다음 확인부터 반영됩니다.")
                 }
             } header: {
                 Text("도구 버전")

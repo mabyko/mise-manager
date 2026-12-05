@@ -35,7 +35,7 @@ Captured from the native app (light theme) with sample data. The menu-bar strip 
 - Browse remote plugin definitions and install, edit, or remove user plugins, including custom Git URLs.
 - Check and update external plugin source using mise's native plugin update commands. Core plugins ship with mise; linked or archive plugins may not support Git updates. Unsupported checks and remote failures are shown as errors.
 - Update mise itself and view live stdout/stderr and operation logs.
-- Use **Settings** for startup checks (on by default), checks every 1/6/24 hours while the app runs (off by default), system/light/dark theme, and optional prerelease display. Preferences are saved on this device. Checks never install automatically.
+- Use **Settings** for startup checks (on by default), checks every 1/6/24 hours while the app runs (every 24 hours by default), system/light/dark theme, and optional prerelease display. Preferences are saved on this device. Checks never install automatically.
 
 ## Safety
 
@@ -93,7 +93,7 @@ Mise Manager delegates runtime and plugin management to the installed `mise` exe
 | Check mise update eligibility | `mise settings get <key>`, `mise version --json` |
 | List installed, global and unused tool versions | `mise ls --installed --json`, `mise ls --global --json`, `mise ls --prunable --json` |
 | Check the latest version of each line | `mise latest <tool>@<line>`, `mise latest <tool>` |
-| Check pre-release candidates | `mise ls-remote <tool> --json` |
+| Check pre-release candidates (only while shown) | `mise ls-remote <tool> --json` |
 | Install a tool version | `mise install -y <tool>@<version>` |
 | Select a global version | `mise use -g -y <tool>@<version>` |
 | Remove a tool version | `mise uninstall -y <tool>@<version>` |

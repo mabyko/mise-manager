@@ -21,8 +21,9 @@ public enum Theme: String, Sendable, CaseIterable { case system, light, dark }
         self.defaults = defaults
         showMenuBarIcon = defaults.object(forKey: Self.key("showMenuBarIcon")) as? Bool ?? true
         checkOnStartup = defaults.object(forKey: Self.key("checkOnStartup")) as? Bool ?? true
-        let interval = defaults.object(forKey: Self.key("checkIntervalHours")) as? Int ?? 0
-        checkIntervalHours = Self.intervalChoices.contains(interval) ? interval : 0
+        // A menu bar app runs for weeks; daily checks keep its count current without asking.
+        let interval = defaults.object(forKey: Self.key("checkIntervalHours")) as? Int ?? 24
+        checkIntervalHours = Self.intervalChoices.contains(interval) ? interval : 24
         theme = (defaults.string(forKey: Self.key("theme")).flatMap(Theme.init(rawValue:))) ?? .system
         showPrereleases = defaults.object(forKey: Self.key("showPrereleases")) as? Bool ?? false
         switchGlobalAfterUpdate = defaults.object(forKey: Self.key("switchGlobalAfterUpdate")) as? Bool ?? false

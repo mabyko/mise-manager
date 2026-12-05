@@ -9,9 +9,9 @@ import Testing
         runner.reply("--version", "2026.9.5 macos-arm64")
         runner.installed([("node", "22.14.0", ["22.14.0"])])
 
-        async let first: Void = state.checkAllUpdates()
+        async let first = state.checkAllUpdates()
         await state.checkAllUpdates()
-        await first
+        _ = await first
 
         for key in ["--version", "ls --installed --json", "__latest__", "latest node", "plugins ls --user --outdated"] {
             #expect(runner.count(key) == 1, "\(key)")
@@ -23,9 +23,12 @@ import Testing
         #expect(!state.busy)
         #expect(state.progressLabel == Strings.checkComplete)
 
+        // Skipped because other work is running: the scheduler retries once that work is done.
         state.setBusy(true)
-        await state.checkAllUpdates()
+        #expect(await state.checkAllUpdates() == false)
         #expect(runner.count("--version") == 1)
+        state.setBusy(false)
+        #expect(await state.checkAllUpdates())
     }
 
     @Test func aCheckedToolWithNothingToCompareIsListedInsteadOfLeavingTheCheckUnfinished() async {
