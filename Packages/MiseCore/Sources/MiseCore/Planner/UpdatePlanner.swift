@@ -6,12 +6,11 @@ public enum UpdatePlanner {
     /// nothing here guesses stability from a version string. The remote list only feeds the
     /// opt-in pre-release candidate.
     public static func plan(
-        plugin: String, baseVersion: String, includeChannels: Bool, remoteStdout: String,
+        plugin: String, baseVersion: String, remoteStdout: String,
         lineLatest: [String: String], releaseLatest: String?
     ) -> PluginUpdateInfo {
-        let unique = Parsers.dedupe(Parsers.parseRemoteVersions(remoteStdout)
-            .filter { includeChannels || Version.startsWithDigit($0) })
-        let preReleaseLatest = Version.pickLatest(unique.filter { Version.startsWithDigit($0) && Version.isPreRelease($0) })
+        let preReleaseLatest = Version.pickLatest(Parsers.dedupe(Parsers.parseRemoteVersions(remoteStdout))
+            .filter { Version.startsWithDigit($0) && Version.isPreRelease($0) })
 
         // A pre-release only counts as "overall latest" when (semver base) it is newer than the
         // base, or (non-semver base) it is at least the release latest.
@@ -28,8 +27,6 @@ public enum UpdatePlanner {
         return PluginUpdateInfo(
             plugin: plugin, baseVersion: baseVersion,
             sameMajorLatest: Version.line(of: baseVersion, tool: plugin).flatMap { latestByLine[$0] },
-            latestByLine: latestByLine, releaseLatest: releaseLatest, overallLatest: overallLatest,
-            checkedVersions: unique.count
-        )
+            latestByLine: latestByLine, releaseLatest: releaseLatest, overallLatest: overallLatest)
     }
 }

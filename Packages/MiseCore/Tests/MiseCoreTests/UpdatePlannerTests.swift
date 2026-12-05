@@ -3,21 +3,20 @@ import Testing
 
 struct UpdatePlannerTests {
     func plan(
-        _ base: String, _ stdout: String, lines: [String: String] = [:], release: String? = nil, channels: Bool = false
+        _ base: String, _ stdout: String, lines: [String: String] = [:], release: String? = nil
     ) -> PluginUpdateInfo {
         UpdatePlanner.plan(
-            plugin: "tool", baseVersion: base, includeChannels: channels, remoteStdout: stdout,
+            plugin: "tool", baseVersion: base, remoteStdout: stdout,
             lineLatest: lines, releaseLatest: release)
     }
 
     @Test func miseAnswersFillTheStableColumnsAndTheRemoteListOnlyThePreRelease() {
         let info = plan("20.1.0", "20.2.0\n21.0.0\n22.0.0-rc1\nlts\n20.1.0", lines: ["20": "20.2.0"], release: "21.0.0")
-        // "lts" is dropped without channels; 22.0.0-rc1 > base so it surfaces.
+        // "lts" is not a pre-release of anything; 22.0.0-rc1 > base so it surfaces.
         #expect(info.sameMajorLatest == "20.2.0")
         #expect(info.latestByLine == ["20": "20.2.0"])
         #expect(info.releaseLatest == "21.0.0")
         #expect(info.overallLatest == "22.0.0-rc1")
-        #expect(info.checkedVersions == 4)
         #expect(info.error == nil)
 
         // Nothing stable is derived from the list itself: without mise's answers there is no candidate.
@@ -32,13 +31,13 @@ struct UpdatePlannerTests {
     }
 
     @Test func nonSemverBaseRequiresPreReleaseAtLeastReleaseLatest() {
-        let info = plan("system", "17.0.0\n18-ea\n17.0.1", release: "17.0.1", channels: true)
+        let info = plan("system", "17.0.0\n18-ea\n17.0.1", release: "17.0.1")
         #expect(info.overallLatest == "18-ea")
         #expect(info.sameMajorLatest == nil)
     }
 
     @Test func acceptsJsonRemoteListings() {
-        #expect(plan("1.0.0", #"["1.0.0", {"version": "1.1.0"}]"#).checkedVersions == 2)
+        #expect(plan("1.0.0", #"["1.0.0", {"version": "1.1.0-rc.1"}]"#).overallLatest == "1.1.0-rc.1")
     }
 
     @Test func vendorLinesAndUnusualNamingNeedNoSpecialCase() {

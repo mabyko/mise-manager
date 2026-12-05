@@ -8,18 +8,17 @@ import Testing
         let state = makeState(runner, latest: { runner.mark("__latest__"); return "v9.9.9" })
         runner.reply("--version", "2026.9.5 macos-arm64")
         runner.installed([("node", "22.14.0", ["22.14.0"])])
-        runner.reply("ls-remote node --json", #"["22.14.0"]"#)
 
         async let first: Void = state.checkAllUpdates()
         await state.checkAllUpdates()
         await first
 
-        for key in ["--version", "ls --installed --json", "__latest__", "ls-remote node --json", "plugins ls --user --outdated"] {
+        for key in ["--version", "ls --installed --json", "__latest__", "latest node", "plugins ls --user --outdated"] {
             #expect(runner.count(key) == 1, "\(key)")
         }
         #expect(runner.index("--version")! < runner.index("ls --installed --json")!)
         #expect(runner.index("ls --installed --json")! < runner.index("__latest__")!)
-        #expect(runner.index("__latest__")! < runner.index("ls-remote node --json")!)
+        #expect(runner.index("__latest__")! < runner.index("latest node")!)
         #expect(!state.updateCheckRunning)
         #expect(!state.busy)
         #expect(state.progressLabel == Strings.checkComplete)
@@ -35,8 +34,6 @@ import Testing
         runner.reply("--version", "2026.9.5 macos-arm64")
         runner.reply("version --json", #"{"latest":"2026.9.5"}"#)
         runner.installed([("http:tla2tools", nil, ["1.7.4"]), ("node", "22.14.0", ["22.14.0"])])
-        runner.reply("ls-remote http:tla2tools --json", "[]")
-        runner.reply("ls-remote node --json", #"["22.14.0"]"#)
         runner.latest("node", ["22": "22.14.0"], overall: "22.14.0")
 
         await state.checkAllUpdates()
@@ -70,8 +67,7 @@ import Testing
         let state = makeState(runner)
         state.plugins = [PluginRow(
             name: "node", activeGlobalVersion: "26.0.0", installedVersions: ["26.0.0", "24.20.0"],
-            latestByLine: ["26": "26.1.0", "24": "24.21.0"], sameMajorLatest: "26.1.0", releaseLatest: "26.1.0",
-            checkedVersions: 20, status: .done)]
+            latestByLine: ["26": "26.1.0", "24": "24.21.0"], sameMajorLatest: "26.1.0", releaseLatest: "26.1.0", status: .done)]
         runner.installed([("node", "26.0.0", ["26.0.0", "24.20.0", "24.21.0"])])
         let id = state.updateSummary.items.first { $0.to == "24.21.0" }!.id
 
@@ -126,7 +122,7 @@ import Testing
         await state.startup()
         #expect(state.miseVersion == "2026.9.5")
         #expect(state.plugins.map(\.name) == ["node"])
-        #expect(!runner.called(prefix: "ls-remote"))
+        #expect(!runner.called(prefix: "latest"))
         #expect(!state.busy)
     }
 }
