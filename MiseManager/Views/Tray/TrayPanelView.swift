@@ -97,6 +97,7 @@ struct TrayPanelView: View {
 
     @ViewBuilder private var tools: some View {
         miseCard
+        TrayCleanupAll(state: state)
         if state.plugins.isEmpty {
             Text(state.toolsLoaded ? "설치된 도구가 없습니다." : "도구를 불러오는 중…").foregroundStyle(.secondary)
         }
@@ -235,6 +236,126 @@ struct TrayPanelView: View {
     }
 }
 
+/// Every tool's old versions in one clean-up: offered only while one exists, confirmed inline with
+/// the exact versions, then progress and whatever could not be removed.
+private struct TrayCleanupAll: View {
+    var state: AppState
+    @State private var confirming = false
+
+    private var plan: [PendingDelete] { state.cleanupPlan }
+    private var count: Int { plan.reduce(0) { $0 + $1.versions.count } }
+    /// Space freed, only when every install directory has been measured.
+    private var size: Int64? {
+        var total: Int64 = 0
+        for item in plan {
+            guard let tool = state.plugin(item.pluginName), let size = state.diskSize(tool, item.versions) else { return nil }
+            total += size
+        }
+        return total
+    }
+
+    var body: some View {
+        if let run = state.bulkCleanup, run.running {
+            progress(run)
+        } else if let run = state.bulkCleanup {
+            result(run)
+        } else if confirming, !plan.isEmpty {
+            confirmation
+        } else if !plan.isEmpty {
+            offer
+        }
+    }
+
+    private var offer: some View {
+        Button { confirming = true } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "trash")
+                Text("구버전 \(count)개 정리")
+                Spacer()
+                if let size { Text(DeleteCopy.size(size)).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }
+            .font(.callout)
+            .padding(10)
+            .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(state.actionsDisabled)
+        .help(DeleteCopy.cleanupHelp)
+        .accessibilityLabel("구버전 \(count)개 정리")
+        .accessibilityHint("삭제할 버전 목록을 확인합니다")
+    }
+
+    private var confirmation: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("구버전 \(count)개를 삭제할까요?").font(.callout.bold())
+            ForEach(plan, id: \.pluginName) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(ToolName.short(item.pluginName)).font(.caption.bold()).frame(width: 56, alignment: .leading)
+                    Text(item.versions.joined(separator: ", ")).font(.caption.monospaced())
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text(DeleteCopy.note(true) + " 삭제 직전에 mise에 다시 확인해, 그사이 쓰이게 된 버전은 남깁니다.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                if let size { Text("\(DeleteCopy.size(size)) 확보").font(.caption).foregroundStyle(.secondary) }
+                Spacer()
+                Button("취소") { confirming = false }
+                Button("\(count)개 삭제", role: .destructive) {
+                    confirming = false
+                    let plan = plan
+                    Task { await state.cleanUpAll(plan) }
+                }
+                .disabled(state.actionsDisabled)
+                .accessibilityLabel("구버전 \(count)개 삭제 실행")
+            }
+            .controlSize(.small)
+        }
+        .padding(10)
+        .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func progress(_ run: BulkCleanup) -> some View {
+        let current = run.plan[run.finished].pluginName
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("구버전 정리 중 · \(ToolName.short(current)) (\(run.finished + 1)/\(run.plan.count))").font(.callout)
+            ProgressView(value: Double(run.finished), total: Double(run.plan.count))
+        }
+        .padding(10)
+        .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 10))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func result(_ run: BulkCleanup) -> some View {
+        let planned = run.plan.reduce(0) { $0 + $1.versions.count }
+        let removed = planned - run.results.reduce(0) { $0 + $1.kept.count }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(run.results.isEmpty ? "구버전 \(removed)개를 정리했습니다." : "\(planned)개 중 \(removed)개를 정리했습니다.")
+                .font(.callout.bold())
+            ForEach(run.results, id: \.pluginName) { item in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(ToolName.short(item.pluginName)) \(item.kept.joined(separator: ", "))").font(.caption.monospaced())
+                    Text(item.error.map { "삭제 실패: \($0)" } ?? "다시 확인해 보니 사용 중이거나 다른 작업 중이라 남겼습니다.")
+                        .font(.caption).foregroundStyle(item.error == nil ? Color.secondary : .red)
+                        .lineLimit(2).textSelection(.enabled)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            HStack {
+                Spacer()
+                Button("확인") { state.bulkCleanup = nil }.controlSize(.small)
+            }
+        }
+        .padding(10)
+        .background((run.results.isEmpty ? Color.green : .orange).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .onAppear {
+            AccessibilityNotification.Announcement(run.results.isEmpty ? "구버전 정리 완료" : "구버전 정리 일부 실패").post()
+        }
+    }
+}
+
 /// One tool: a summary row, its pending series/major updates with their actions, and on demand the
 /// installed versions by major line with global switching and confirmed deletion.
 private struct TrayToolBlock: View {
@@ -329,7 +450,7 @@ private struct TrayToolBlock: View {
                 if !cleanup.isEmpty {
                     Button("구버전 \(cleanup.count)개 정리…") { deleting = cleanup; cleaningUp = true }
                         .controlSize(.small).disabled(checking)
-                        .help("같은 계열에 더 새 버전이 설치된 버전을 한 번에 삭제합니다. 전역 버전과 사용 중으로 확인된 버전은 제외합니다")
+                        .help(DeleteCopy.cleanupHelp)
                 }
                 Spacer()
                 Button("앱에서 자세히 보기 →") { open(.updater, tool.name) }.buttonStyle(.link).font(.callout)

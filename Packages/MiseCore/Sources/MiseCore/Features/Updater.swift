@@ -284,4 +284,30 @@ extension AppState {
         let versions = ToolStatus.cleanupCandidates(plugin)
         if !versions.isEmpty { pendingDelete = PendingDelete(pluginName: name, versions: versions, cleanup: true) }
     }
+
+    /// Every tool's clean-up candidates, in list order; tools with none are left out.
+    public var cleanupPlan: [PendingDelete] {
+        plugins.compactMap { plugin in
+            let versions = ToolStatus.cleanupCandidates(plugin)
+            return versions.isEmpty ? nil : PendingDelete(pluginName: plugin.name, versions: versions, cleanup: true)
+        }
+    }
+
+    /// Runs a confirmed list-wide clean-up one tool at a time. Each tool goes through the same
+    /// re-validating delete as its own clean-up button, so a version that came into use since the
+    /// confirmation is spared.
+    public func cleanUpAll(_ plan: [PendingDelete]) async {
+        guard bulkCleanup?.running != true, !plan.isEmpty else { return }
+        bulkCleanup = BulkCleanup(plan: plan)
+        for item in plan {
+            await deleteInstalledVersions(item.pluginName, item.versions, cleanup: true)
+            let row = plugin(item.pluginName)
+            let kept = item.versions.filter { row?.installedVersions.contains($0) == true }
+            if !kept.isEmpty {
+                bulkCleanup?.results.append(CleanupResult(
+                    pluginName: item.pluginName, kept: kept, error: row?.status == .error ? row?.error : nil))
+            }
+            bulkCleanup?.finished += 1
+        }
+    }
 }

@@ -66,10 +66,11 @@ public enum ToolStatus {
     }
 
     /// Superseded versions that are safe to offer as one clean-up: never the global selection, and
-    /// never a version mise reports as in use.
+    /// only versions mise itself reports as unused (`ls --prunable`). When mise cannot tell, a
+    /// project may still select the version, so nothing is offered.
     public static func cleanupCandidates(_ plugin: PluginRow) -> [String] {
         versionGroups(plugin).flatMap(\.versions)
-            .filter { $0.isSuperseded && !$0.isGlobal && $0.isUnused != false }
+            .filter { $0.isSuperseded && !$0.isGlobal && $0.isUnused == true }
             .map(\.version)
     }
 

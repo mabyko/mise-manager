@@ -228,7 +228,7 @@ import Testing
     @Test func cleanUpDeletesEverySupersededVersionAndStopsAtTheFirstFailure() async {
         let (runner, state) = setup()
         let installed = ["22.14.0", "22.13.0", "22.12.0", "20.9.0"]
-        state.plugins = [row { $0.installedVersions = installed }]
+        state.plugins = [row { $0.installedVersions = installed; $0.unusedVersions = ["22.13.0", "22.12.0", "20.9.0"] }]
         state.requestCleanup("node")
         #expect(state.pendingDelete == PendingDelete(pluginName: "node", versions: ["22.13.0", "22.12.0"], cleanup: true))
 
@@ -242,7 +242,7 @@ import Testing
         state.requestCleanup("node")
         #expect(state.pendingDelete == nil)
 
-        state.plugins = [row { $0.installedVersions = installed }]
+        state.plugins = [row { $0.installedVersions = installed; $0.unusedVersions = ["22.13.0", "22.12.0"] }]
         runner.fail("uninstall -y node@22.13.0", "busy")
         await state.deleteInstalledVersions("node", ["22.13.0", "22.12.0"])
         #expect(runner.count("uninstall -y node@22.12.0") == 1)
@@ -254,7 +254,7 @@ import Testing
     @Test func cleanUpReReadsMiseAndSparesAVersionThatCameIntoUseAfterTheConfirmation() async {
         let (runner, state) = setup()
         let installed = ["22.14.0", "22.13.0", "22.12.0"]
-        state.plugins = [row { $0.installedVersions = installed }]
+        state.plugins = [row { $0.installedVersions = installed; $0.unusedVersions = ["22.13.0", "22.12.0"] }]
         state.requestCleanup("node")
         #expect(state.pendingDelete == PendingDelete(pluginName: "node", versions: ["22.13.0", "22.12.0"], cleanup: true))
 
@@ -274,6 +274,53 @@ import Testing
         await state.deleteInstalledVersions("node", ["22.12.0"], cleanup: true)
         #expect(runner.count("uninstall -y node@22.12.0") == 1)
         #expect(state.logs.contains { $0.contains("nothing left to clean up.") })
+    }
+
+    @Test func cleanUpAllPlansOnlyUnusedSupersededVersionsAndReportsWhatIsLeft() async {
+        let (runner, state) = setup()
+        state.plugins = [
+            // 22.13.0 is in use by a project; 22.12.0 is unused; 20.9.0 is unused but the newest of its line.
+            row { $0.installedVersions = ["22.14.0", "22.13.0", "22.12.0", "20.9.0"]; $0.unusedVersions = ["22.12.0", "20.9.0"] },
+            row { $0.name = "bun"; $0.activeGlobalVersion = "1.2.4"; $0.installedVersions = ["1.2.4", "1.2.3"]; $0.unusedVersions = ["1.2.3"] },
+            // mise could not answer for java, so nothing is offered for it.
+            row { $0.name = "java"; $0.activeGlobalVersion = "21.0.2"; $0.installedVersions = ["21.0.2", "21.0.1"]; $0.unusedVersions = nil },
+            // The global version is superseded within its line yet must never be offered.
+            row { $0.name = "go"; $0.activeGlobalVersion = "1.24.0"; $0.installedVersions = ["1.24.1", "1.24.0"]; $0.unusedVersions = ["1.24.0"] },
+        ]
+        let plan = state.cleanupPlan
+        #expect(plan == [
+            PendingDelete(pluginName: "node", versions: ["22.12.0"], cleanup: true),
+            PendingDelete(pluginName: "bun", versions: ["1.2.3"], cleanup: true),
+        ])
+
+        // By the time it runs, bun 1.2.3 came into use and node's uninstall fails.
+        runner.installed([("node", "22.14.0", ["22.14.0", "22.13.0", "22.12.0", "20.9.0"]), ("bun", "1.2.4", ["1.2.4", "1.2.3"])])
+        runner.reply("ls --prunable --json", #"{"node":[{"version":"22.12.0"},{"version":"20.9.0"}]}"#)
+        runner.fail("uninstall -y node@22.12.0", "permission denied")
+        await state.cleanUpAll(plan)
+        #expect(!runner.called(prefix: "uninstall -y bun"))
+        #expect(!runner.called(prefix: "uninstall -y node@22.13.0"))
+        #expect(!runner.called(prefix: "uninstall -y node@20.9.0"))
+        #expect(!runner.called(prefix: "uninstall -y java"))
+        #expect(!runner.called(prefix: "uninstall -y go"))
+        #expect(state.bulkCleanup?.running == false)
+        #expect(state.bulkCleanup?.finished == 2)
+        #expect(state.bulkCleanup?.results.map(\.pluginName) == ["node", "bun"])
+        #expect(state.bulkCleanup?.results.first?.kept == ["22.12.0"])
+        #expect(state.bulkCleanup?.results.first?.error?.contains("permission denied") == true)
+        #expect(state.bulkCleanup?.results.last == CleanupResult(pluginName: "bun", kept: ["1.2.3"], error: nil))
+
+        // A successful run leaves nothing to report and nothing left to plan.
+        runner.reply("uninstall -y node@22.12.0", "")
+        runner.queue("ls --installed --json", [
+            FakeRunner.ok(#"{"node":[{"version":"22.14.0"},{"version":"22.13.0"},{"version":"22.12.0"},{"version":"20.9.0"}]}"#),
+            FakeRunner.ok(#"{"node":[{"version":"22.14.0"},{"version":"22.13.0"},{"version":"20.9.0"}]}"#),
+        ])
+        runner.reply("ls --global --json", #"{"node":[{"version":"22.14.0"}]}"#)
+        await state.cleanUpAll([PendingDelete(pluginName: "node", versions: ["22.12.0"], cleanup: true)])
+        #expect(runner.count("uninstall -y node@22.12.0") == 2)
+        #expect(state.bulkCleanup?.results.isEmpty == true)
+        #expect(state.cleanupPlan.isEmpty)
     }
 
     @Test func installDirectoriesAreMeasuredInTheBackgroundAndForgottenWhenRemoved() async {

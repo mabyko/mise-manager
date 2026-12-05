@@ -60,6 +60,7 @@ struct ToolStatusTests {
     @Test func vendorLinesGetTheirOwnUpdateButNoNewMajorOffer() {
         let java = PluginRow(
             name: "java", installedVersions: ["temurin-25.0.5+8.0.LTS", "temurin-21.0.12+101.0.LTS", "temurin-21.0.11+9.0.LTS"],
+            unusedVersions: ["temurin-21.0.11+9.0.LTS"],
             latestByLine: ["temurin-25": "temurin-25.0.5+8.0.LTS", "temurin-21": "temurin-21.0.13+9.0.LTS"],
             sameMajorLatest: "temurin-25.0.5+8.0.LTS", releaseLatest: "27.0.1+1", status: .done)
         #expect(ToolStatus.installedSeries(java) == [
@@ -159,7 +160,7 @@ struct ToolStatusTests {
         #expect(ToolStatus.isUnused(multi, ["24.22.2", "24.22.3"]) == false)
     }
 
-    @Test func cleanUpNeverOffersTheGlobalVersionOrAVersionInUseAndToleratesUnknownUsage() {
+    @Test func cleanUpOffersOnlyVersionsMiseReportsUnusedAndNeverTheGlobalOne() {
         let older = with {
             $0.activeGlobalVersion = "24.22.1"
             $0.installedVersions = ["24.22.3", "24.22.2", "24.22.1", "24.22.0"]
@@ -167,7 +168,12 @@ struct ToolStatusTests {
         }
         #expect(ToolStatus.cleanupCandidates(older) == ["24.22.0"])
         let unknown = with { $0.activeGlobalVersion = "24.22.1"; $0.installedVersions = older.installedVersions }
-        #expect(ToolStatus.cleanupCandidates(unknown) == ["24.22.2", "24.22.0"])
+        // mise could not say what is in use: a project may still select these, so none is offered.
+        #expect(ToolStatus.cleanupCandidates(unknown).isEmpty)
+        // A global version is protected even if mise lists it as prunable.
+        #expect(ToolStatus.cleanupCandidates(with {
+            $0.activeGlobalVersion = "24.22.0"; $0.installedVersions = older.installedVersions; $0.unusedVersions = ["24.22.0"]
+        }).isEmpty)
         #expect(ToolStatus.isUnused(unknown, ["24.22.2"]) == nil)
         #expect(ToolStatus.versionGroups(unknown).first?.versions.map(\.isUnused) == [nil, nil, false, nil])
         #expect(ToolStatus.cleanupCandidates(with { $0.installedVersions = ["temurin-25.0.5", "temurin-21.0.12"] }).isEmpty)

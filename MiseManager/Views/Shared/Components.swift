@@ -90,6 +90,8 @@ enum DeleteCopy {
     }
 
     static func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
+
+    static let cleanupHelp = "같은 계열에 더 새 버전이 설치된 버전을 한 번에 삭제합니다. 전역 버전은 제외하고, mise가 미사용으로 확인한 버전만 삭제합니다"
 }
 
 struct Pill: View {
