@@ -31,6 +31,20 @@ import Testing
         #expect(await state.checkAllUpdates())
     }
 
+    @Test func theMenuBarTitleCountsUpdatesAndItsToolTipNamesTheFirstFailure() {
+        let state = makeState(FakeRunner())
+        state.plugins = [PluginRow(name: "node", activeGlobalVersion: "22.14.0", installedVersions: ["22.14.0"],
+                                   status: .error, error: "network down\nretry later")]
+        let failing = state.updateSummary
+        #expect(failing.menuBarTitle(checking: false) == "!")
+        #expect(failing.menuBarTitle(checking: true) == "…")
+        #expect(failing.menuBarToolTip(checking: false) == "Mise Manager · 업데이트 0개 · 확인 실패: node: network down")
+
+        state.plugins = [PluginRow(name: "node", activeGlobalVersion: "22.14.0", installedVersions: ["22.14.0"],
+                                   latestByLine: ["22": "22.15.0"], sameMajorLatest: "22.15.0", status: .done)]
+        #expect(state.updateSummary.menuBarTitle(checking: false) == "1")
+    }
+
     @Test func aCheckedToolWithNothingToCompareIsListedInsteadOfLeavingTheCheckUnfinished() async {
         let runner = FakeRunner()
         let state = makeState(runner, latest: { "v2026.9.5" })

@@ -372,7 +372,7 @@ import Testing
         let runner = FakeRunner()
         runner.reply("ls --installed --json", #"{"node":[{"version":"22.14.0","install_path":"/i/22.14.0"},{"version":"22.13.0","install_path":"/i/22.13.0"}]}"#)
         runner.reply("ls --global --json", #"{"node":[{"version":"22.14.0"}]}"#)
-        let state = AppState(mise: Mise(runner: runner), settings: Settings(defaults: UserDefaults(suiteName: "mise-manager.tests.\(UUID().uuidString)")!),
+        let state = AppState(mise: Mise(runner: runner), settings: Settings(defaults: testDefaults()),
                              latestRelease: { [] }, diskUsage: { $0.hasSuffix("22.13.0") ? 7 : 5 })
         await state.reloadAndCheckTools(check: false)
         await state.sizeTask?.value

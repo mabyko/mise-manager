@@ -208,10 +208,6 @@ public struct Mise: Sendable {
         return try Parsers.parseOutdatedPlugins(stdout: result.stdout, stderr: result.stderr, plugins: plugins)
     }
 
-    public func installedPluginNames() async throws -> [String] {
-        try await lines(["plugins", "ls", "--user"], fallback: "failed to run 'mise plugins ls --user'").sorted()
-    }
-
     public func installedUserPluginInfos() async throws -> [PluginDefinitionInfo] {
         let result = try await runOK(["plugins", "ls", "--user", "--urls"], fallback: "failed to run 'mise plugins ls --user --urls'")
         let aliases = try ToolAliasEditor.readUserAliases(at: try aliasPath())
@@ -237,10 +233,6 @@ public struct Mise: Sendable {
             throw MiseError("failed to parse JSON from 'mise ls --installed --json'")
         }
         return entries.keys.sorted()
-    }
-
-    public func remotePluginNames() async throws -> [String] {
-        Parsers.dedupe(try await lines(["plugins", "ls-remote", "--only-names"], fallback: "failed to run 'mise plugins ls-remote --only-names'")).sorted()
     }
 
     public func remotePluginInfos() async throws -> [PluginDefinitionInfo] {

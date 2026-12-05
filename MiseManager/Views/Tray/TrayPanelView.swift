@@ -96,6 +96,7 @@ struct TrayPanelView: View {
     }
 
     @ViewBuilder private var tools: some View {
+        let items = summary.items
         miseCard
         TrayCleanupAll(state: state)
         if state.plugins.isEmpty {
@@ -104,7 +105,7 @@ struct TrayPanelView: View {
         ForEach(state.plugins, id: \.name) { tool in
             TrayToolBlock(
                 state: state, tool: tool,
-                updates: summary.items.filter { $0.name == tool.name && ($0.kind == .series || $0.kind == .major) },
+                updates: items.filter { $0.name == tool.name && ($0.kind == .series || $0.kind == .major) },
                 open: open)
         }
     }
@@ -219,12 +220,12 @@ struct TrayPanelView: View {
     @ViewBuilder private var footerStatus: some View {
         if checking {
             Text(state.progressLabel)
-        } else if let date = state.toolsCheckedDate {
+        } else if let date = state.toolsCheckedAt {
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 Text(context.date.timeIntervalSince(date) < 60 ? "방금 확인"
                      : "\(date.formatted(.relative(presentation: .numeric).locale(Locale(identifier: "ko_KR")))) 확인")
             }
-            .help(state.toolsCheckedAt ?? "")
+            .help(AppState.label(date))
         } else {
             Text("업데이트 확인 전")
         }

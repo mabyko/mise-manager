@@ -40,7 +40,8 @@ struct UpdaterTab: View {
             HStack {
                 Circle().fill(summary.errors.isEmpty ? Color.green : Color.red).frame(width: 8, height: 8)
                 Text(summary.items.isEmpty
-                     ? (state.updateCheckRunning ? "업데이트를 확인하고 있어요" : "아직 확인하지 못한 항목이 있어요")
+                     ? (state.updateCheckRunning ? "업데이트를 확인하고 있어요"
+                        : summary.errors.isEmpty ? "아직 확인하지 못한 항목이 있어요" : "확인에 실패한 항목이 있어요")
                      : "업데이트 \(summary.items.count)개를 확인했어요")
                 Spacer()
                 Text("모아 보기 →").foregroundStyle(.secondary)
@@ -143,7 +144,7 @@ struct ToolDetail: View {
                 Text("채널 버전을 사용 중입니다.").bold()
                 Text("숫자 버전과 직접 비교할 수 없습니다. 아래 후보를 확인해 주세요.").foregroundStyle(.secondary)
             }
-        case .idle, .skipped:
+        case .idle:
             Text("\(label) · 업데이트 확인으로 버전 정보를 조회하세요.").foregroundStyle(.secondary)
         case .done:
             EmptyView()

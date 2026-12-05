@@ -5,7 +5,7 @@ import Testing
 // Mirrors src/mainview/core/settings.test.ts (UserDefaults cannot fail synchronously, so the save-error case is gone).
 @MainActor struct SettingsTests {
     @Test func settingsSurviveReloadAndInvalidSavedValuesFallBackToSafeDefaults() {
-        let defaults = UserDefaults(suiteName: "mise-manager.tests.settings.\(UUID().uuidString)")!
+        let defaults = testDefaults()
         #expect(Settings(defaults: defaults).showMenuBarIcon)
         #expect(Settings(defaults: defaults).checkIntervalHours == 24)
 

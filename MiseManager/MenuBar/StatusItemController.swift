@@ -43,11 +43,9 @@ final class StatusItemController {
         guard let button = item.button else { return }
         let summary = state.updateSummary
         let checking = state.busy || state.updateCheckRunning
-        let count = summary.items.count
-        button.title = checking ? "…" : count > 0 ? "\(count)" : summary.attention ? "!" : ""
-        let detail = checking ? "확인 중" : summary.attention ? "일부 항목 미확인" : "확인 완료"
-        button.toolTip = "Mise Manager · 업데이트 \(count)개 · \(detail)"
-        BadgeView.update(on: button, available: count > 0, checking: checking)
+        button.title = summary.menuBarTitle(checking: checking)
+        button.toolTip = summary.menuBarToolTip(checking: checking)
+        BadgeView.update(on: button, available: !summary.items.isEmpty, checking: checking)
     }
 
     private func makeItem() -> NSStatusItem {

@@ -82,11 +82,17 @@ final class FakeRunner: CommandRunner, @unchecked Sendable {
     }
 }
 
+/// A throwaway settings store. An absolute suite name keeps its plist in the temp directory
+/// instead of ~/Library/Preferences.
+func testDefaults() -> UserDefaults {
+    UserDefaults(suiteName: NSTemporaryDirectory() + "mise-manager-tests-\(UUID().uuidString)")!
+}
+
 /// App state wired to a fake runner, a throwaway UserDefaults suite and a temp config.toml.
 @MainActor
 func makeState(_ runner: FakeRunner, latest: @escaping @Sendable () async throws -> String? = { "v0.0.0" }) -> AppState {
     let id = UUID().uuidString
-    let defaults = UserDefaults(suiteName: "mise-manager.tests.\(id)")!
+    let defaults = testDefaults()
     let config = NSTemporaryDirectory() + "mise-manager-tests-\(id)/config.toml"
     runner.replyMiseReleasePolicy()
     runner.reply("version --json", #"{"latest":"2026.9.8"}"#)

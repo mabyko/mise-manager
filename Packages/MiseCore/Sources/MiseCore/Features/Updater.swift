@@ -1,3 +1,5 @@
+import Foundation
+
 /// Tool list, update checks and version actions. Port of src/mainview/features/updater.ts.
 extension AppState {
     // MARK: Tool list
@@ -94,7 +96,7 @@ extension AppState {
                 }
             }
         }
-        toolsCheckedAt = Self.nowLabel()
+        toolsCheckedAt = Date()
         setBusy(false, Strings.checkComplete, progress: 100)
     }
 

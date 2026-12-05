@@ -4,7 +4,7 @@ import Testing
 
 @MainActor struct MiseReleaseTests {
     func state(_ runner: FakeRunner) -> AppState {
-        let defaults = UserDefaults(suiteName: "mise-releases.\(UUID().uuidString)")!
+        let defaults = testDefaults()
         runner.replyMiseReleasePolicy()
         runner.reply("version --json", #"{"latest":"2026.9.17"}"#)
         let state = AppState(mise: Mise(runner: runner), settings: Settings(defaults: defaults), latestRelease: {
@@ -14,7 +14,7 @@ import Testing
         state.miseVersion = "2026.9.17 macos-arm64"
         state.miseLoaded = true
         state.toolsLoaded = true
-        state.toolsCheckedAt = "checked"
+        state.toolsCheckedAt = Date()
         state.pluginUpdatesCheckedAt = "checked"
         return state
     }

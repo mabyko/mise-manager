@@ -18,13 +18,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         outputTask = Task { [cli, state] in
             for await line in cli.output {
-                state.liveOutputLine = line.command.map { "[\($0)] \(line.line)" } ?? line.line
+                let text = line.command.map { "[\($0)] \(line.line)" } ?? line.line
+                // One JSON line can be hundreds of KB; the status bar and its tooltip need only the start.
+                state.liveOutputLine = text.count > 200 ? text.prefix(200) + "…" : text
             }
         }
         let statusItem = StatusItemController(state: state)
         self.statusItem = statusItem
         state.showTray = { statusItem.show() }
-        Task { await state.startup() }
+        // The app-hosted test bundle must not run real mise queries or network checks.
+        if !Self.hostsTests { Task { await state.startup() } }
         NotificationCenter.default.addObserver(self, selector: #selector(windowWillClose), name: NSWindow.willCloseNotification, object: nil)
         if launchedAsLoginItem {
             // Menu bar only: SwiftUI already opened the main window scene, close it before it shows.
@@ -38,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installSnapshotHook()
         #endif
     }
+
+    static let hostsTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 

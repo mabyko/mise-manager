@@ -152,7 +152,7 @@ public enum ToolStatus {
         case .checking: return Strings.ToolStatus.checking
         case .updating: return Strings.ToolStatus.changing
         case .deleting: return Strings.ToolStatus.deleting
-        case .idle, .skipped: return Strings.ToolStatus.unchecked
+        case .idle: return Strings.ToolStatus.unchecked
         case .done: break
         }
         if let base = plugin.baseVersion, Version.isLinelessRuntime(base) { return Strings.ToolStatus.noComparison }
