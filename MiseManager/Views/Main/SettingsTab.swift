@@ -18,7 +18,7 @@ struct SettingsTab: View {
             Section("업데이트 확인") {
                 Toggle(isOn: $settings.checkOnStartup) {
                     Text("앱을 열 때 확인")
-                    Text("mise, 설치된 도구의 각 major 계열, 외부 플러그인을 확인합니다.")
+                    Text("mise, 설치된 도구의 각 계열, 외부 플러그인을 확인합니다.")
                 }
                 Picker(selection: $settings.checkIntervalHours) {
                     Text("수동으로만").tag(0)
@@ -33,7 +33,7 @@ struct SettingsTab: View {
             Section {
                 Toggle(isOn: $settings.switchGlobalAfterUpdate) {
                     Text("업데이트 후 전역 기본값 전환")
-                    Text("현재 전역 버전과 같은 major를 업데이트할 때만 전환합니다. 다른 계열과 프로젝트 설정은 유지합니다.")
+                    Text("현재 전역 버전과 같은 계열을 업데이트할 때만 전환합니다. 다른 계열과 프로젝트 설정은 유지합니다.")
                 }
                 Toggle(isOn: $settings.showPrereleases) {
                     Text("프리릴리스 후보 표시")

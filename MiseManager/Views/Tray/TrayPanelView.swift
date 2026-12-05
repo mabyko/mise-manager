@@ -538,7 +538,7 @@ private struct TrayToolBlock: View {
         let switches = item.kind == .series && state.seriesUpdateSwitchesGlobal(tool, item.to)
         let line = Version.line(of: item.to, tool: tool.name)
         let numeric = line?.first?.isNumber == true
-        let series = item.kind == .major ? "새 major" : line.map { "\($0).x" } ?? ""
+        let series = item.kind == .major ? "새 계열" : line.map { "\($0).x" } ?? ""
         let action = item.kind == .major ? "검토…" : (switches ? "설치·전환" : "설치")
         let hint = item.kind == .major ? "호환성 확인이 필요해 앱에서 검토합니다"
             : (switches ? "설치 후 전역 기본값을 이 버전으로 전환합니다" : "설치만 하고 전역 기본값은 유지합니다")

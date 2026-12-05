@@ -65,9 +65,9 @@ private struct MajorUpdateSheet: View {
     var state: AppState
     var body: some View {
         let pending = state.pendingMajorUpdate
-        SheetFrame(eyebrow: "새 major · 호환성 확인 필요", title: "\(pending?.pluginName ?? "")의 새 major로 전환할까요?") {
+        SheetFrame(eyebrow: "새 계열 · 호환성 확인 필요", title: "\(pending?.pluginName ?? "")의 새 계열로 전환할까요?") {
             Text("\(pending?.fromVersion ?? "전역 미선택") → \(pending?.targetVersion ?? "")").font(.body.monospaced())
-            Text("설치 후 전역 버전을 전환합니다. 프로젝트가 새 major를 지원하는지 확인하세요. 프로젝트별 mise 설정이 있으면 그 설정이 우선합니다.")
+            Text("설치 후 전역 버전을 전환합니다. 프로젝트가 새 계열을 지원하는지 확인하세요. 프로젝트별 mise 설정이 있으면 그 설정이 우선합니다.")
             Text("기존 버전은 보관됩니다. 내 도구에서 이전 버전을 다시 선택할 수 있습니다.")
             HStack {
                 Spacer()

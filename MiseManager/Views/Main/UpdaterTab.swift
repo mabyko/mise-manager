@@ -204,7 +204,7 @@ struct ToolDetail: View {
         Card(tint: .accentColor) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) { Pill(text: "새 major", tint: .accentColor); Text(major).font(.headline.monospaced()) }
+                    HStack(spacing: 8) { Pill(text: "새 계열", tint: .accentColor); Text(major).font(.headline.monospaced()) }
                     Text("호환성 확인이 필요한 별도 업데이트입니다.").foregroundStyle(.secondary)
                 }
                 Spacer()
