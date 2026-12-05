@@ -1,7 +1,7 @@
 /// Plugin definitions (installs tab). Port of src/mainview/features/installs.ts.
 public enum PluginInstallPlan: Equatable, Sendable {
-    /// Keeps the dialog open.
-    case invalid(log: String)
+    /// Keeps the dialog open and shows the message in it.
+    case invalid(message: String)
     /// Closes the dialog without installing.
     case skip(log: String)
     case install(plugin: String, gitUrl: String?, force: Bool, removeToolAlias: Bool)
@@ -107,12 +107,14 @@ extension AppState {
     // MARK: Plugin URL dialog
 
     public func openInstallPluginDialog(_ plugin: String) {
+        pluginUrlDialogError = nil
         pendingPluginUrlDialog = .install(pluginName: plugin)
         pendingPluginNameValue = ""
         pendingPluginUrlValue = ""
     }
 
     public func openCustomPluginDialog() {
+        pluginUrlDialogError = nil
         pendingPluginUrlDialog = .customInstall
         pendingPluginNameValue = ""
         pendingPluginUrlValue = ""
@@ -124,11 +126,13 @@ extension AppState {
             return
         }
         pendingPluginUrlDialog = .edit(pluginName: plugin)
+        pluginUrlDialogError = nil
         pendingPluginNameValue = ""
         pendingPluginUrlValue = userInfo.url ?? ""
     }
 
     public func closePluginUrlDialog() {
+        pluginUrlDialogError = nil
         pendingPluginUrlDialog = nil
         pendingPluginNameValue = ""
         pendingPluginUrlValue = ""
@@ -145,18 +149,18 @@ extension AppState {
         switch dialog {
         case .customInstall:
             let name = nameValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            if name.isEmpty { return .invalid(log: "Custom plugin: plugin name required.") }
+            if name.isEmpty { return .invalid(message: "플러그인 이름을 입력하세요.") }
             if !name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "._-".contains($0)) }) {
-                return .invalid(log: "\(name): plugin name can only contain letters, numbers, dot, underscore, dash.")
+                return .invalid(message: "\(name): 플러그인 이름에는 영문자, 숫자, 점(.), 밑줄(_), 하이픈(-)만 쓸 수 있습니다.")
             }
-            if gitUrl.isEmpty { return .invalid(log: "\(name): Git URL is required for custom plugin install.") }
+            if gitUrl.isEmpty { return .invalid(message: "\(name): 사용자 플러그인은 Git URL이 필요합니다.") }
             return .install(plugin: name, gitUrl: gitUrl, force: false, removeToolAlias: false)
 
         case .install(let pluginName):
             return .install(plugin: pluginName, gitUrl: gitUrl.isEmpty ? nil : gitUrl, force: false, removeToolAlias: false)
 
         case .edit(let pluginName):
-            if rawGitUrl.isEmpty { return .invalid(log: "\(pluginName): URL is required for edit.") }
+            if rawGitUrl.isEmpty { return .invalid(message: "\(pluginName): 새 URL을 입력하세요.") }
             let userInfo = PluginSource.userPluginInfo(pluginName, in: installedUserPluginInfos)
             var nextGitUrl: String? = gitUrl.isEmpty ? nil : gitUrl
             var removeToolAlias = false
@@ -177,8 +181,9 @@ extension AppState {
             dialog: dialog, nameValue: pendingPluginNameValue, urlValue: pendingPluginUrlValue,
             installedUserPluginInfos: installedUserPluginInfos, remotePluginInfos: remotePluginInfos)
         switch plan {
-        case .invalid(let log):
-            addLog(log)
+        case .invalid(let message):
+            pluginUrlDialogError = message
+            addLog(message)
         case .skip(let log):
             closePluginUrlDialog()
             addLog(log)

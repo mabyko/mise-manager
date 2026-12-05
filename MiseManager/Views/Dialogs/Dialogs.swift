@@ -116,6 +116,9 @@ private struct PluginUrlSheet: View {
             TextField("Git URL", text: $state.pendingPluginUrlValue,
                       prompt: Text(isCustom ? "https://github.com/owner/repo.git" : "https://github.com/owner/repo.git (optional)"))
                 .onSubmit { submit() }
+            if let error = state.pluginUrlDialogError {
+                Text(error).font(.callout).foregroundStyle(.red).accessibilityLabel("입력 오류: \(error)")
+            }
             HStack {
                 Spacer()
                 Button("취소") { state.closePluginUrlDialog() }.keyboardShortcut(.cancelAction)

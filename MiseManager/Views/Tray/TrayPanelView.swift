@@ -375,6 +375,8 @@ private struct TrayToolBlock: View {
     @State private var deleting: [String] = []
     /// The pending versions came from the clean-up button, so deletion re-validates them against mise.
     @State private var cleaningUp = false
+    /// The version awaiting the inline "use globally" confirmation.
+    @State private var switching: String?
 
     private var checking: Bool { state.toolActionsDisabled(tool.name) }
     private var groups: [InstalledVersionGroup] { ToolStatus.versionGroups(tool) }
@@ -384,11 +386,15 @@ private struct TrayToolBlock: View {
     private var pendingDelete: [String] {
         deleting.filter { tool.installedVersions.contains($0) && $0 != tool.activeGlobalVersion }
     }
+    private var pendingSwitch: String? {
+        switching.flatMap { tool.installedVersions.contains($0) && $0 != tool.activeGlobalVersion ? $0 : nil }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Button {
                 deleting = []
+                switching = nil
                 withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() }
             } label: {
                 HStack(spacing: 10) {
@@ -455,10 +461,11 @@ private struct TrayToolBlock: View {
                     }
                 }
             }
+            if let version = pendingSwitch { switchConfirmation(version) }
             if !pendingDelete.isEmpty { deleteConfirmation(pendingDelete) }
             HStack {
                 if !cleanup.isEmpty {
-                    Button("구버전 \(cleanup.count)개 정리…") { deleting = cleanup; cleaningUp = true }
+                    Button("구버전 \(cleanup.count)개 정리…") { deleting = cleanup; cleaningUp = true; switching = nil }
                         .controlSize(.small).disabled(checking)
                         .help(DeleteCopy.cleanupHelp)
                 }
@@ -471,7 +478,7 @@ private struct TrayToolBlock: View {
         .padding(.leading, 38)
     }
 
-    /// A radio row: the global version is the selected one, any other switches on click.
+    /// A radio row: the global version is the selected one; clicking another asks before switching.
     private func versionRow(_ item: InstalledVersion, series: String?, hasSiblings: Bool) -> some View {
         HStack(spacing: 8) {
             if let series {
@@ -480,7 +487,8 @@ private struct TrayToolBlock: View {
             }
             Button {
                 guard !item.isGlobal else { return }
-                Task { await state.run(.use(name: tool.name, version: item.version)) }
+                deleting = []
+                switching = item.version
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: item.isGlobal ? "largecircle.fill.circle" : "circle")
@@ -493,12 +501,13 @@ private struct TrayToolBlock: View {
             .disabled(checking && !item.isGlobal)
             .help(item.isGlobal ? "현재 전역 버전" : "\(tool.name) \(item.version)을 전역으로 사용")
             .accessibilityLabel(item.isGlobal ? "\(tool.name) \(item.version) 전역 사용 중" : "\(tool.name) \(item.version) 전역으로 사용")
+            .accessibilityAddTraits(item.isGlobal ? .isSelected : [])
             VersionBadges(version: item, hasSiblings: hasSiblings)
             Spacer(minLength: 4)
             if let size = state.diskSize(tool, [item.version]) {
                 Text(DeleteCopy.size(size)).font(.caption.monospacedDigit()).foregroundStyle(.tertiary).fixedSize()
             }
-            Button { deleting = [item.version]; cleaningUp = false } label: { Image(systemName: "trash") }
+            Button { deleting = [item.version]; cleaningUp = false; switching = nil } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .disabled(checking || item.isUnused != true)
                 .opacity(item.isGlobal ? 0 : 1)
@@ -507,6 +516,28 @@ private struct TrayToolBlock: View {
                 .accessibilityHint(DeleteCopy.blocked(item.isUnused) ?? "")
                 .accessibilityHidden(item.isGlobal)
         }
+    }
+
+    private func switchConfirmation(_ version: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(tool.name) 전역 버전을 바꿀까요?").font(.callout.bold())
+            Text("\(tool.activeGlobalVersion ?? "전역 미선택") → \(version)").font(.caption.monospaced())
+            Text("프로젝트별 mise 설정이 있으면 그 설정이 우선합니다. 이전 버전은 이 목록에서 다시 고를 수 있습니다.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("취소") { switching = nil }
+                Button("전역으로 사용") {
+                    switching = nil
+                    Task { await state.run(.use(name: tool.name, version: version)) }
+                }
+                .disabled(checking)
+                .accessibilityLabel("\(tool.name) \(version) 전역으로 사용 실행")
+            }
+            .controlSize(.small)
+        }
+        .padding(10)
+        .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func deleteConfirmation(_ versions: [String]) -> some View {

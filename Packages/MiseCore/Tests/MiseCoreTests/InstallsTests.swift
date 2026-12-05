@@ -88,6 +88,19 @@ import Testing
         ) == .install(plugin: "flutter", gitUrl: nil, force: true, removeToolAlias: true))
     }
 
+    @Test func invalidPluginDialogInputIsShownInTheOpenDialogUntilItIsReopened() async {
+        let (runner, state) = setup()
+        state.openCustomPluginDialog()
+        state.pendingPluginNameValue = "bad name"
+        state.pendingPluginUrlValue = "owner/repo"
+        await state.submitPluginUrlDialog()
+        #expect(state.pendingPluginUrlDialog == .customInstall)
+        #expect(state.pluginUrlDialogError?.contains("bad name") == true)
+        #expect(!runner.called(prefix: "plugins install"))
+        state.openCustomPluginDialog()
+        #expect(state.pluginUrlDialogError == nil)
+    }
+
     @Test func leavesFailedInstallsVisibleInProgressLabel() async {
         let (runner, state) = setup()
         runner.fail("plugins install -y zoxide https://github.com/nyrst/asdf-zoxide.git", "GitHub 404")

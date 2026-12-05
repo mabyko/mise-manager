@@ -190,6 +190,8 @@ public enum PluginUrlDialog: Equatable, Sendable {
     public var pendingPluginUrlDialog: PluginUrlDialog?
     public var pendingPluginNameValue = ""
     public var pendingPluginUrlValue = ""
+    /// Why the last submit of the plugin URL dialog was refused; shown inside the dialog.
+    public var pluginUrlDialogError: String?
     public var miseInstalledChecked = false
     public var miseIsInstalled = true
     public var miseInstalling = false
