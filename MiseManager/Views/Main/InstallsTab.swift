@@ -3,6 +3,8 @@ import SwiftUI
 
 struct InstallsTab: View {
     @Bindable var state: AppState
+    /// The plugin whose removal waits for confirmation.
+    @State private var removing: String?
 
     private static let rowLimit = 200
 
@@ -77,6 +79,20 @@ struct InstallsTab: View {
                 }
                 if notInstalled.count > Self.rowLimit { hidden(notInstalled.count - Self.rowLimit) }
             }
+        }
+        .confirmationDialog(
+            "플러그인을 제거할까요?",
+            isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
+            titleVisibility: .visible,
+            presenting: removing
+        ) { plugin in
+            Button("\(plugin) 제거", role: .destructive) { Task { await state.uninstallPluginDefinition(plugin) } }
+                .disabled(state.busy)
+            Button("취소", role: .cancel) { removing = nil }
+        } message: { plugin in
+            Text(state.installedToolNames.contains(plugin)
+                 ? "설치된 \(plugin) 버전은 남지만, 플러그인을 다시 설치하기 전까지 \(plugin)을 설치하거나 업데이트할 수 없습니다."
+                 : "\(plugin) 플러그인 정의를 제거합니다. 다시 쓰려면 플러그인을 다시 설치해야 합니다.")
         }
         .navigationTitle("플러그인 관리")
         .navigationSubtitle("도구를 설치하는 데 사용하는 플러그인 정의를 관리합니다")
@@ -160,7 +176,7 @@ struct InstallsTab: View {
             Spacer()
             if row.userPluginInstalled {
                 Button("URL 수정") { state.openEditPluginDialog(row.plugin) }.disabled(state.busy || row.corePlugin)
-                Button("플러그인 제거") { Task { await state.uninstallPluginDefinition(row.plugin) } }
+                Button("플러그인 제거…") { removing = row.plugin }
                     .help("User plugin definition 제거").disabled(state.busy)
             } else {
                 Text(row.corePlugin ? "Core — 제거 불가" : "Tool only").font(.caption).foregroundStyle(.secondary)

@@ -41,7 +41,7 @@ Captured from the native app (light theme) with sample data. The menu-bar strip 
 
 - Globally configured versions cannot be removed; an unreadable global configuration blocks deletion.
 - Core plugins cannot be removed from the app.
-- Tool deletion, mise self-update, and major-version updates require confirmation.
+- Tool deletion, switching the global version from the menu bar, plugin removal, mise self-update, and major-version updates require confirmation.
 - One-click updates keep the previously installed version.
 - Edits to `~/.config/mise/config.toml` touch only the `[tool_alias]` section and keep every other line, comment, and ordering as is. A file that does not look like TOML is left untouched.
 
