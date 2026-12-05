@@ -75,6 +75,26 @@ public struct PendingDelete: Equatable, Sendable {
     }
 }
 
+/// A clean-up across the whole tool list: what was confirmed, how far it got, and per tool what
+/// is still installed afterwards.
+public struct BulkCleanup: Equatable, Sendable {
+    public let plan: [PendingDelete]
+    public var finished = 0
+    public var results: [CleanupResult] = []
+    public var running: Bool { finished < plan.count }
+    public init(plan: [PendingDelete]) { self.plan = plan }
+}
+
+public struct CleanupResult: Equatable, Sendable {
+    public let pluginName: String
+    /// Confirmed versions that are still installed: spared because they came into use, or failed.
+    public let kept: [String]
+    public let error: String?
+    public init(pluginName: String, kept: [String], error: String?) {
+        self.pluginName = pluginName; self.kept = kept; self.error = error
+    }
+}
+
 public struct PendingMajorUpdate: Equatable, Sendable {
     public var pluginName: String
     public var fromVersion: String?
@@ -157,6 +177,7 @@ public enum PluginUrlDialog: Equatable, Sendable {
     /// Latest subprocess output line while busy.
     public var liveOutputLine = ""
     public var pendingDelete: PendingDelete?
+    public var bulkCleanup: BulkCleanup?
     public var pendingMajorUpdate: PendingMajorUpdate?
     public var remotePluginNames: [String] = []
     public var installedPluginNames: [String] = []

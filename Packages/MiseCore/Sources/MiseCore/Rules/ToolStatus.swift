@@ -46,7 +46,7 @@ public enum ToolStatus {
     /// versions without a line come last.
     public static func versionGroups(_ plugin: PluginRow) -> [InstalledVersionGroup] {
         var byLine: [String?: [String]] = [:]
-        for version in plugin.installedVersions { byLine[Version.line(of: version), default: []].append(version) }
+        for version in plugin.installedVersions { byLine[Version.line(of: version, tool: plugin.name), default: []].append(version) }
         let lines = byLine.keys.sorted { a, b in
             switch (a, b) {
             case let (x?, y?): Version.compare(x, y) == .orderedDescending
@@ -66,10 +66,11 @@ public enum ToolStatus {
     }
 
     /// Superseded versions that are safe to offer as one clean-up: never the global selection, and
-    /// never a version mise reports as in use.
+    /// only versions mise itself reports as unused (`ls --prunable`). When mise cannot tell, a
+    /// project may still select the version, so nothing is offered.
     public static func cleanupCandidates(_ plugin: PluginRow) -> [String] {
         versionGroups(plugin).flatMap(\.versions)
-            .filter { $0.isSuperseded && !$0.isGlobal && $0.isUnused != false }
+            .filter { $0.isSuperseded && !$0.isGlobal && $0.isUnused == true }
             .map(\.version)
     }
 
@@ -82,11 +83,11 @@ public enum ToolStatus {
     public static func installedSeries(_ plugin: PluginRow) -> [InstalledSeries] {
         var newest: [String: String] = [:]
         for version in plugin.installedVersions {
-            guard let line = Version.line(of: version) else { continue }
+            guard let line = Version.line(of: version, tool: plugin.name) else { continue }
             if let previous = newest[line], Version.compare(version, previous) != .orderedDescending { continue }
             newest[line] = version
         }
-        let baseLine = plugin.baseVersion.flatMap(Version.line(of:))
+        let baseLine = plugin.baseVersion.flatMap { Version.line(of: $0, tool: plugin.name) }
         return newest.keys.sorted { Version.compare($0, $1) == .orderedDescending }.map { line in
             let current = newest[line]!
             // mise's answer for the line; whether it is stable is mise's call, not guessed here.
@@ -101,13 +102,15 @@ public enum ToolStatus {
         update(plugin) != nil || installedSeries(plugin).contains { $0.update != nil }
     }
 
-    /// The global line's update and a newer numeric major. A vendor line such as `temurin-21` gets
-    /// no "new major" offer: mise's overall latest could silently switch the vendor.
+    /// The global line's update and a newer numeric line (a new major, or a new minor for tools whose
+    /// line is `major.minor`), which needs review. A vendor line such as `temurin-21` gets no such
+    /// offer: mise's overall latest could silently switch the vendor.
     public static func update(_ plugin: PluginRow) -> ToolUpdate? {
-        guard plugin.status == .done, let base = plugin.baseVersion, let baseMajor = Version.major(of: base) else { return nil }
+        guard plugin.status == .done, let base = plugin.baseVersion, Version.major(of: base) != nil else { return nil }
+        let baseLine = Version.line(of: base, tool: plugin.name)
         func needsInstall(_ version: String) -> Bool {
             !plugin.installedVersions.contains {
-                Version.line(of: $0) == Version.line(of: version) && Version.compare($0, version) != .orderedAscending
+                Version.line(of: $0, tool: plugin.name) == Version.line(of: version, tool: plugin.name) && Version.compare($0, version) != .orderedAscending
             }
         }
         func newer(_ candidate: String?) -> String? {
@@ -116,7 +119,9 @@ public enum ToolStatus {
             }
         }
         let primary = newer(plugin.sameMajorLatest)
-        let major = newer(plugin.releaseLatest).flatMap { Version.major(of: $0).map { $0 > baseMajor } == true ? $0 : nil }
+        let major = newer(plugin.releaseLatest).flatMap {
+            Version.major(of: $0) != nil && Version.line(of: $0, tool: plugin.name) != baseLine ? $0 : nil
+        }
         return primary == nil && major == nil ? nil : ToolUpdate(primary: primary, major: major)
     }
 
@@ -125,7 +130,7 @@ public enum ToolStatus {
     /// vendor line never another line (the tool's overall latest can be another vendor's build).
     public static func otherCandidates(_ plugin: PluginRow, includePrerelease: Bool) -> [String] {
         let base = plugin.baseVersion
-        let baseLine = base.flatMap(Version.line(of:))
+        let baseLine = base.flatMap { Version.line(of: $0, tool: plugin.name) }
         let vendorLine = baseLine != nil && base.flatMap(Version.major(of:)) == nil
         var seen = Set<String>()
         return [plugin.sameMajorLatest, plugin.releaseLatest, includePrerelease ? plugin.overallLatest : nil]
@@ -136,7 +141,7 @@ public enum ToolStatus {
                 // A runtime without a line (pypy3.10-…, semeru-openj9-…) gets none: nothing here is
                 // known to be the same runtime.
                 guard let base, baseLine != nil else { return base?.contains(where: \.isNumber) != true }
-                if vendorLine, Version.line(of: candidate) != baseLine { return false }
+                if vendorLine, Version.line(of: candidate, tool: plugin.name) != baseLine { return false }
                 return Version.compare(candidate, base) == .orderedDescending
             }
     }
@@ -151,7 +156,7 @@ public enum ToolStatus {
         case .done: break
         }
         if let base = plugin.baseVersion, Version.isLinelessRuntime(base) { return Strings.ToolStatus.noComparison }
-        guard let base = plugin.baseVersion, Version.line(of: base) != nil else { return Strings.ToolStatus.channel }
+        guard let base = plugin.baseVersion, Version.line(of: base, tool: plugin.name) != nil else { return Strings.ToolStatus.channel }
         if hasUpdates(plugin) { return Strings.ToolStatus.updateAvailable }
         if Version.startsWithDigit(base), Version.isPreRelease(base) { return Strings.ToolStatus.prerelease }
         // mise had no answer for the line in use: that is not the same as being up to date.

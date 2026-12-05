@@ -60,6 +60,7 @@ struct ToolStatusTests {
     @Test func vendorLinesGetTheirOwnUpdateButNoNewMajorOffer() {
         let java = PluginRow(
             name: "java", installedVersions: ["temurin-25.0.5+8.0.LTS", "temurin-21.0.12+101.0.LTS", "temurin-21.0.11+9.0.LTS"],
+            unusedVersions: ["temurin-21.0.11+9.0.LTS"],
             latestByLine: ["temurin-25": "temurin-25.0.5+8.0.LTS", "temurin-21": "temurin-21.0.13+9.0.LTS"],
             sameMajorLatest: "temurin-25.0.5+8.0.LTS", releaseLatest: "27.0.1+1", status: .done)
         #expect(ToolStatus.installedSeries(java) == [
@@ -91,9 +92,9 @@ struct ToolStatusTests {
         let python = PluginRow(
             name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "pypy3.11-7.3.19", "pypy3.10-7.3.19"],
             unusedVersions: ["pypy3.10-7.3.19", "pypy3.11-7.3.19"], status: .done)
-        #expect(ToolStatus.versionGroups(python).map(\.line) == ["3", nil])
+        #expect(ToolStatus.versionGroups(python).map(\.line) == ["3.12", nil])
         #expect(ToolStatus.cleanupCandidates(python).isEmpty)
-        #expect(ToolStatus.installedSeries(python).map(\.line) == ["3"])
+        #expect(ToolStatus.installedSeries(python).map(\.line) == ["3.12"])
     }
 
     @Test func theInspectorNeverOffersADowngradeOrTheGlobalVersion() {
@@ -159,7 +160,7 @@ struct ToolStatusTests {
         #expect(ToolStatus.isUnused(multi, ["24.22.2", "24.22.3"]) == false)
     }
 
-    @Test func cleanUpNeverOffersTheGlobalVersionOrAVersionInUseAndToleratesUnknownUsage() {
+    @Test func cleanUpOffersOnlyVersionsMiseReportsUnusedAndNeverTheGlobalOne() {
         let older = with {
             $0.activeGlobalVersion = "24.22.1"
             $0.installedVersions = ["24.22.3", "24.22.2", "24.22.1", "24.22.0"]
@@ -167,10 +168,30 @@ struct ToolStatusTests {
         }
         #expect(ToolStatus.cleanupCandidates(older) == ["24.22.0"])
         let unknown = with { $0.activeGlobalVersion = "24.22.1"; $0.installedVersions = older.installedVersions }
-        #expect(ToolStatus.cleanupCandidates(unknown) == ["24.22.2", "24.22.0"])
+        // mise could not say what is in use: a project may still select these, so none is offered.
+        #expect(ToolStatus.cleanupCandidates(unknown).isEmpty)
+        // A global version is protected even if mise lists it as prunable.
+        #expect(ToolStatus.cleanupCandidates(with {
+            $0.activeGlobalVersion = "24.22.0"; $0.installedVersions = older.installedVersions; $0.unusedVersions = ["24.22.0"]
+        }).isEmpty)
         #expect(ToolStatus.isUnused(unknown, ["24.22.2"]) == nil)
         #expect(ToolStatus.versionGroups(unknown).first?.versions.map(\.isUnused) == [nil, nil, false, nil])
         #expect(ToolStatus.cleanupCandidates(with { $0.installedVersions = ["temurin-25.0.5", "temurin-21.0.12"] }).isEmpty)
+    }
+
+    @Test func pythonMinorReleasesAreSeparateLinesForCleanUpAndUpdates() {
+        let python = PluginRow(
+            name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "3.11.9"], unusedVersions: ["3.11.9"],
+            latestByLine: ["3.12": "3.12.16", "3.11": "3.11.14"], sameMajorLatest: "3.12.16", releaseLatest: "3.15.2", status: .done)
+        #expect(ToolStatus.versionGroups(python).map(\.line) == ["3.12", "3.11"])
+        #expect(ToolStatus.versionGroups(python).flatMap(\.versions).allSatisfy { !$0.isSuperseded })
+        #expect(ToolStatus.cleanupCandidates(python).isEmpty)
+        #expect(ToolStatus.installedSeries(python).map(\.update) == ["3.12.16", "3.11.14"])
+        // 3.15 is a new minor line: offered for review, never as the 3.12 line's routine update.
+        #expect(ToolStatus.update(python) == ToolUpdate(primary: "3.12.16", major: "3.15.2"))
+        let patches = PluginRow(
+            name: "python", activeGlobalVersion: "3.12.8", installedVersions: ["3.12.8", "3.12.7"], unusedVersions: ["3.12.7"], status: .done)
+        #expect(ToolStatus.cleanupCandidates(patches) == ["3.12.7"])
     }
 
     @Test func toolNamesSplitTheBackendPrefixForDisplay() {

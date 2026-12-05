@@ -47,7 +47,7 @@ public enum Strings {
     }
 
     public enum Summary {
-        public static func newMajor(_ name: String) -> String { "\(name) · 새 major" }
+        public static func newMajor(_ name: String) -> String { "\(name) · 새 계열" }
         public static let unselected = "미선택"
         public static func plugin(_ name: String) -> String { "\(name) · 플러그인" }
         public static let installedSource = "설치된 소스"

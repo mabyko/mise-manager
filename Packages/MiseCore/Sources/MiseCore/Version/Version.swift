@@ -95,22 +95,29 @@ public enum Version {
         parse(version)?.parts.first
     }
 
-    /// The update line a version follows, which is also the request mise resolves.
-    /// A numeric version follows its major (`24.22.3` → `24`). A vendor build follows vendor and
+    /// Tools whose minor release is the compatibility boundary (Python 3.11 → 3.12 can break code),
+    /// so their numeric line is `major.minor`.
+    static let minorLineTools: Set<String> = ["python", "ruby"]
+
+    /// The update line a version of `tool` follows, which is also the request mise resolves.
+    /// A numeric version follows its major (`24.22.3` → `24`), or its minor for the tools in
+    /// `minorLineTools` (`3.12.8` → `3.12`). A vendor build follows vendor and
     /// major (`temurin-21.0.12+101.0.LTS` → `temurin-21`), but only in the plain shape
     /// `words-number` followed by `.`/`+` separated tokens that are all digits or all letters.
     /// Anything else has no line: channels (`stable`), dates (`nightly-2026-11-12`), refs and paths,
     /// and names where a digit belongs to the runtime rather than the version (`pypy3.10-7.3.19`,
     /// `semeru-openj9-17.0.1`, `graalvm-22.3.0+java11`), which mise would match across runtimes.
-    public static func line(of version: String) -> String? {
+    public static func line(of version: String, tool: String) -> String? {
         let trimmed = version.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let major = major(of: trimmed) { return String(major) }
+        if let parts = parse(trimmed)?.parts, let major = parts.first {
+            return minorLineTools.contains(ToolName.short(tool)) && parts.count > 1 ? "\(major).\(parts[1])" : String(major)
+        }
         return trimmed.wholeMatch(of: /((?:[A-Za-z]+-)+[0-9]+)(?:[.+](?:[0-9]+|[A-Za-z]+))*/).map { String($0.1) }
     }
 
     /// A numbered runtime whose name cannot safely be queried as an update line.
     public static func isLinelessRuntime(_ version: String) -> Bool {
-        line(of: version) == nil && version.contains(where: \.isNumber)
+        line(of: version, tool: "") == nil && version.contains(where: \.isNumber)
     }
 
     /// Highest version; of equal candidates the last one wins (matches TS sort().at(-1)).

@@ -24,10 +24,10 @@ public enum UpdatePlanner {
         }
 
         // An answer outside the line that was asked for is never offered as that line's update.
-        let latestByLine = lineLatest.filter { Version.line(of: $0.value) == $0.key }
+        let latestByLine = lineLatest.filter { Version.line(of: $0.value, tool: plugin) == $0.key }
         return PluginUpdateInfo(
             plugin: plugin, baseVersion: baseVersion,
-            sameMajorLatest: Version.line(of: baseVersion).flatMap { latestByLine[$0] },
+            sameMajorLatest: Version.line(of: baseVersion, tool: plugin).flatMap { latestByLine[$0] },
             latestByLine: latestByLine, releaseLatest: releaseLatest, overallLatest: overallLatest,
             checkedVersions: unique.count
         )

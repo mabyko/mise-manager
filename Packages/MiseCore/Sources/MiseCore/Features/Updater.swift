@@ -49,7 +49,7 @@ extension AppState {
         }
         updatePlugin(row.name) { $0.status = .checking }
         do {
-            let lines = Set((row.installedVersions + [base]).compactMap(Version.line(of:))).sorted()
+            let lines = Set((row.installedVersions + [base]).compactMap { Version.line(of: $0, tool: row.name) }).sorted()
             let result = try await mise.checkPluginUpdates(plugin: row.name, baseVersion: base, lines: lines, includeChannels: false)
             updatePlugin(row.name) {
                 $0.latestByLine = result.latestByLine
@@ -131,7 +131,7 @@ extension AppState {
     /// anything else is re-checked, so a cached 22.15 is never offered as a same-major update for
     /// 20.x and a newly installed line is not left without mise's answer.
     func settlePlugin(before: PluginRow, row: PluginRow) async {
-        func lines(_ plugin: PluginRow) -> Set<String> { Set(plugin.installedVersions.compactMap(Version.line(of:))) }
+        func lines(_ plugin: PluginRow) -> Set<String> { Set(plugin.installedVersions.compactMap { Version.line(of: $0, tool: plugin.name) }) }
         if before.status == .done && before.baseVersion == row.baseVersion && lines(row).isSubset(of: lines(before)) {
             updatePlugin(row.name) { $0.status = .done; $0.error = nil }
         } else {
@@ -183,7 +183,7 @@ extension AppState {
 
     public func seriesUpdateSwitchesGlobal(_ plugin: PluginRow, _ version: String) -> Bool {
         settings.switchGlobalAfterUpdate
-            && plugin.activeGlobalVersion.flatMap(Version.line(of:)).map { $0 == Version.line(of: version) } == true
+            && plugin.activeGlobalVersion.flatMap { Version.line(of: $0, tool: plugin.name) }.map { $0 == Version.line(of: version, tool: plugin.name) } == true
     }
 
     /// Series updates install only; the global default moves only when the setting says so.
@@ -220,11 +220,13 @@ extension AppState {
     /// Deletes in order and stops at the first failure; the row is re-read either way.
     /// A clean-up was confirmed against an earlier read, so it re-reads mise first and deletes only
     /// the confirmed versions that are still candidates: never one that has since come into use.
-    public func deleteInstalledVersions(_ name: String, _ versions: [String], cleanup: Bool = false) async {
-        guard !toolActionsDisabled(name), let plugin = plugin(name), !versions.isEmpty else { return }
+    /// Returns the versions mise removed.
+    @discardableResult
+    public func deleteInstalledVersions(_ name: String, _ versions: [String], cleanup: Bool = false) async -> [String] {
+        guard !toolActionsDisabled(name), let plugin = plugin(name), !versions.isEmpty else { return [] }
         if let active = plugin.activeGlobalVersion, versions.contains(active) {
             addLog("\(name): cannot delete active global version \(active).")
-            return
+            return []
         }
         var deleted: [String] = []
         await runToolAction(
@@ -243,6 +245,7 @@ extension AppState {
             },
             okLog: deleted.isEmpty ? "nothing left to clean up." : "deleted \(deleted.joined(separator: ", ")).",
             failLog: { deleted.isEmpty ? "delete failed" : "delete failed after removing \(deleted.joined(separator: ", "))" })
+        return deleted
     }
 
     /// All tools share the same global config; only this short write step is serialized.
@@ -283,5 +286,32 @@ extension AppState {
         guard !toolActionsDisabled(name), let plugin = plugin(name) else { return }
         let versions = ToolStatus.cleanupCandidates(plugin)
         if !versions.isEmpty { pendingDelete = PendingDelete(pluginName: name, versions: versions, cleanup: true) }
+    }
+
+    /// Every tool's clean-up candidates, in list order; tools with none are left out.
+    public var cleanupPlan: [PendingDelete] {
+        plugins.compactMap { plugin in
+            let versions = ToolStatus.cleanupCandidates(plugin)
+            return versions.isEmpty ? nil : PendingDelete(pluginName: plugin.name, versions: versions, cleanup: true)
+        }
+    }
+
+    /// Runs a confirmed list-wide clean-up one tool at a time. Each tool goes through the same
+    /// re-validating delete as its own clean-up button, so a version that came into use since the
+    /// confirmation is spared.
+    public func cleanUpAll(_ plan: [PendingDelete]) async {
+        guard bulkCleanup?.running != true, !plan.isEmpty else { return }
+        bulkCleanup = BulkCleanup(plan: plan)
+        for item in plan {
+            let deleted = await deleteInstalledVersions(item.pluginName, item.versions, cleanup: true)
+            let row = plugin(item.pluginName)
+            // A failed refresh leaves deleted versions in the row, so what mise removed decides.
+            let kept = item.versions.filter { !deleted.contains($0) && row?.installedVersions.contains($0) == true }
+            if !kept.isEmpty {
+                bulkCleanup?.results.append(CleanupResult(
+                    pluginName: item.pluginName, kept: kept, error: row?.status == .error ? row?.error : nil))
+            }
+            bulkCleanup?.finished += 1
+        }
     }
 }

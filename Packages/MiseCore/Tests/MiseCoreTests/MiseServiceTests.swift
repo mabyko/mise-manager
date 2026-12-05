@@ -62,6 +62,10 @@ struct MiseServiceTests {
         // A mise that cannot list prunable versions leaves usage unknown instead of failing the list.
         runner.fail("ls --prunable --json", "unexpected argument '--prunable'")
         #expect(try await Mise(runner: runner).installedPlugins().map(\.unusedVersions) == [nil, nil])
+        // Neither can one that warns: it lists versions of a config it failed to resolve as prunable.
+        runner.queue("ls --prunable --json", [CommandResult(
+            stdout: #"{"flutter":[{"version":"stable"}]}"#, stderr: "mise WARN Failed to resolve tool version list for flutter", exitCode: 0)])
+        #expect(try await Mise(runner: runner).installedPlugins().map(\.unusedVersions) == [nil, nil])
     }
 
     @Test func diskUsageSumsFilesAndReportsNothingForAMissingDirectory() throws {

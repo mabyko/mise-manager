@@ -62,10 +62,10 @@ struct VersionBadges: View {
             } else if hasSiblings {
                 Text("계열 최신").foregroundStyle(.secondary)
             }
-            if !version.isGlobal, let unused = version.isUnused {
-                Text(unused ? "미사용" : "사용 중")
+            if !version.isGlobal {
+                Text(version.isUnused.map { $0 ? "미사용" : "사용 중" } ?? "사용 여부 모름")
                     .foregroundStyle(.secondary)
-                    .help(DeleteCopy.note(unused))
+                    .help(DeleteCopy.note(version.isUnused))
             }
         }
         .font(.caption)
@@ -85,11 +85,24 @@ enum DeleteCopy {
         switch unused {
         case true?: "mise가 추적하는 설정 파일과 실행 중인 프로세스가 사용하지 않습니다."
         case false?: "설정 파일이나 실행 중인 프로세스가 사용하고 있습니다."
-        case nil: "프로젝트에서 사용하는 버전일 수 있습니다."
+        case nil: "mise가 사용 여부를 확인하지 못했습니다. 프로젝트에서 사용하는 버전일 수 있습니다."
         }
     }
 
     static func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
+
+    /// Why a version cannot be deleted; nil when mise reports it unused.
+    static func blocked(_ unused: Bool?) -> String? {
+        switch unused {
+        case true?: nil
+        case false?: "사용 중인 버전은 삭제할 수 없습니다"
+        case nil: "mise가 사용 여부를 확인하지 못해 삭제할 수 없습니다"
+        }
+    }
+
+    static let unknownUsage = "mise가 사용 여부를 확인하지 못해 삭제와 구버전 정리를 막았습니다."
+
+    static let cleanupHelp = "같은 계열에 더 새 버전이 설치된 버전을 한 번에 삭제합니다. 전역 버전은 제외하고, mise가 미사용으로 확인한 버전만 삭제합니다"
 }
 
 struct Pill: View {

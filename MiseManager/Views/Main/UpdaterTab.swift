@@ -85,7 +85,7 @@ struct ToolDetail: View {
             if !cleanup.isEmpty {
                 Button("구버전 \(cleanup.count)개 정리…") { state.requestCleanup(tool.name) }
                     .controlSize(.small).disabled(disabled)
-                    .help("같은 계열에 더 새 버전이 설치된 버전을 한 번에 삭제합니다. 전역 버전과 사용 중으로 확인된 버전은 제외합니다")
+                    .help(DeleteCopy.cleanupHelp)
             }
         }
         Text(series.isEmpty
@@ -95,6 +95,9 @@ struct ToolDetail: View {
         if tool.installedVersions.isEmpty {
             Text("설치된 버전이 없습니다.").foregroundStyle(.secondary)
         } else {
+            if tool.unusedVersions == nil, tool.installedVersions.contains(where: { $0 != tool.activeGlobalVersion }) {
+                Text(DeleteCopy.unknownUsage).foregroundStyle(.orange)
+            }
             ForEach(groups) { groupCard($0) }
         }
 
@@ -190,8 +193,10 @@ struct ToolDetail: View {
             if !item.isGlobal {
                 Button("전역으로 사용") { Task { await state.useInstalledVersion(tool.name, item.version) } }.disabled(disabled)
                 Button("삭제…", role: .destructive) { state.requestDelete(tool.name, item.version) }
-                    .disabled(disabled)
+                    .disabled(disabled || item.isUnused != true)
+                    .help(DeleteCopy.blocked(item.isUnused) ?? "\(tool.name) \(item.version) 삭제")
                     .accessibilityLabel("\(tool.name) \(item.version) 삭제")
+                    .accessibilityHint(DeleteCopy.blocked(item.isUnused) ?? "")
             }
         }
         .controlSize(.small)
@@ -201,7 +206,7 @@ struct ToolDetail: View {
         Card(tint: .accentColor) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 8) { Pill(text: "새 major", tint: .accentColor); Text(major).font(.headline.monospaced()) }
+                    HStack(spacing: 8) { Pill(text: "새 계열", tint: .accentColor); Text(major).font(.headline.monospaced()) }
                     Text("호환성 확인이 필요한 별도 업데이트입니다.").foregroundStyle(.secondary)
                 }
                 Spacer()
