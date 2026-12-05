@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } else {
             // A launch by the user (Finder, Spotlight) asks for the window; accessory apps are not activated on launch.
             NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
         }
         #if DEBUG
         installSnapshotHook()

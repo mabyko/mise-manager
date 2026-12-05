@@ -23,7 +23,7 @@ struct MainWindow: View {
             // LSUIElement app: the Dock icon comes back only while the window is open. Activation must
             // stay inside the user event that got us here; macOS 14+ drops it otherwise.
             NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             openWindow(id: "main")
         }
     }

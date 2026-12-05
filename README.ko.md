@@ -104,7 +104,7 @@ Mise Manager는 설치된 `mise` 실행 파일에 런타임과 플러그인 관�
 
 mise 화면은 공개된 최신 안정 릴리스와 자체 업데이트가 가능한 버전을 구분합니다. 업데이트 후보는 mise가 직접 선택하며, 적용 정책은 `self_update.minimum_release_age`, `minimum_release_age`, 기본값 `24h` 순서로 표시합니다. 대기 중인 새 릴리스는 mise와 업데이트 화면에 별도로 표시하고 업데이트 개수에서 제외합니다. 수동·예약 확인 때 후보를 갱신하며, 업데이트 실행 직전에도 정책을 다시 확인합니다. 특정 버전을 지정하거나 대기 시간을 우회하지 않습니다. 공개 시각은 mise의 공식 `releases.tsv` 목록에서 가져옵니다. 조회에 실패하면 업데이트 버튼을 비활성화하며, 사용자 지정 자체 업데이트 저장소는 터미널에서 관리해야 합니다. 이 구분은 mise 자체에 적용하며 도구·플러그인 업데이트는 기존 방식을 유지합니다.
 
-GUI 앱은 셸 `PATH` 없이 시작하므로 mise는 `MISE_BIN`과 일반적인 설치 경로(`~/.local/bin`, `~/.mise/bin`, Homebrew, `/usr/local/bin`)에서 찾습니다. 관찰 가능한 `AppState` 하나가 앱 창과 메뉴바 창을 함께 움직이고, 메뉴바 창에서 요청한 작업은 현재 상태에 맞는지 확인한 뒤 실행합니다.
+GUI 앱은 셸 `PATH` 없이 시작하므로 mise는 `MISE_BIN`과 일반적인 설치 경로(`~/.local/bin`, `~/.mise/bin`, Homebrew, `/usr/local/bin`)에서 찾습니다. 같은 이유로 셸 프로필에서 내보낸 `MISE_*` 변수(`MISE_CONFIG_DIR`, `MISE_GLOBAL_CONFIG_FILE` 등)는 앱과 앱이 실행하는 mise에 전달되지 않고, 플러그인 URL 수정은 `$XDG_CONFIG_HOME/mise/config.toml` 또는 `~/.config/mise/config.toml`에 씁니다. 관찰 가능한 `AppState` 하나가 앱 창과 메뉴바 창을 함께 움직이고, 메뉴바 창에서 요청한 작업은 현재 상태에 맞는지 확인한 뒤 실행합니다.
 
 플러그인을 업데이트하면 저장된 도구 버전 후보를 비웁니다. 전체 업데이트 확인을 다시 실행하면 최신 후보를 가져옵니다. 오래된 mise는 `--outdated`를 지원하지 않을 수 있습니다. 패키지 관리자로 설치해 자체 업데이트가 비활성화된 mise는 해당 패키지 관리자로 업데이트해야 합니다. 숫자 계열은 major 단위이고 Python과 Ruby만 minor 단위입니다. 다른 도구를 minor 계열로 바꾸는 설정과 프로젝트별 버전 고정 추적은 지원하지 않습니다.
 
@@ -123,7 +123,7 @@ GUI 앱은 셸 `PATH` 없이 시작하므로 mise는 `MISE_BIN`과 일반적인 
 
 ## Bundle ID 안전장치
 
-추적되는 설정은 의도적으로 희생용 ID인 `forked.misemanager.local`을 쓰고 서명 팀을 두지 않습니다. 조직 또는 개인 서명 ID를 커밋하지 마세요.
+추적되는 설정은 의도적으로 희생용 ID인 `forked.misemanager.local`(Debug는 `forked.misemanager.local.dev`)을 쓰고 서명 팀을 두지 않습니다. 조직 또는 개인 서명 ID를 커밋하지 마세요.
 
 개인 빌드가 필요하면 git에서 제외된 `Config/Local.xcconfig`를 만듭니다.
 
