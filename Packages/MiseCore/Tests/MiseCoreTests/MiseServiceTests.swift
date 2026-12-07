@@ -77,6 +77,53 @@ struct MiseServiceTests {
         #expect(try await Mise(runner: runner).installedPlugins().map(\.unusedVersions) == [nil, nil])
     }
 
+    static let flutterWarning = "mise WARN  Failed to resolve tool version list for flutter: [~/.config/mise/config.toml] flutter@stable: flutter is set to backend 'https://github.com/epilo9er-oss/asdf-flutter.git#mise', which mise could not resolve"
+    static let flutterReason = "[~/.config/mise/config.toml] flutter@stable: flutter is set to backend 'https://github.com/epilo9er-oss/asdf-flutter.git#mise', which mise could not resolve"
+
+    func unresolvedFlutterRunner() -> FakeRunner {
+        let runner = FakeRunner([
+            "ls --installed --json": FakeRunner.ok(#"{"flutter":[{"version":"stable"}],"pnpm":[{"version":"12.27.0"},{"version":"12.26.0"}]}"#),
+            "ls --global --json": FakeRunner.ok(#"{"flutter":[{"version":"stable"}],"pnpm":[{"version":"12.27.0"}]}"#),
+        ])
+        runner.queue("ls --prunable --json", [CommandResult(
+            stdout: #"{"flutter":[{"version":"stable"}],"pnpm":[{"version":"12.26.0"}]}"#, stderr: Self.flutterWarning, exitCode: 0)])
+        return runner
+    }
+
+    @Test func aWarningThatNamesOneToolBlocksOnlyThatTool() async throws {
+        let mise = Mise(runner: unresolvedFlutterRunner())
+        #expect(try await mise.installedPlugins() == [
+            PluginSummary(name: "flutter", activeGlobalVersion: "stable", installedVersions: ["stable"],
+                          unusedVersions: nil),
+            PluginSummary(name: "pnpm", activeGlobalVersion: "12.27.0", installedVersions: ["12.27.0", "12.26.0"],
+                          unusedVersions: ["12.26.0"]),
+        ])
+    }
+
+    @Test func aWarningThatNamesNoListedToolBlocksEveryTool() async throws {
+        let runner = unresolvedFlutterRunner()
+        // Unattributable: a warning without a tool, or one naming a tool absent from the listing.
+        for stderr in ["mise WARN  something else went wrong", Self.flutterWarning.replacingOccurrences(of: "for flutter:", with: "for dart:")] {
+            runner.queue("ls --prunable --json", [CommandResult(
+                stdout: #"{"flutter":[{"version":"stable"}],"pnpm":[{"version":"12.26.0"}]}"#, stderr: stderr, exitCode: 0)])
+            #expect(try await Mise(runner: runner).installedPlugins().map(\.unusedVersions) == [nil, nil])
+        }
+    }
+
+    @Test func deleteWithAToolWarningRemovesOtherToolsButNeverTheWarnedOrGlobalOne() async throws {
+        let runner = unresolvedFlutterRunner()
+        let mise = Mise(runner: runner)
+        await #expect(throws: MiseError.self) { try await mise.deleteVersion(plugin: "flutter", version: "stable") }
+        _ = try await mise.deleteVersion(plugin: "pnpm", version: "12.26.0")
+        #expect(runner.count("uninstall -y pnpm@12.26.0") == 1)
+        #expect(!runner.called(prefix: "uninstall -y flutter"))
+
+        // Even without the global guard's help, the warned tool's versions stay.
+        runner.reply("ls --global --json", #"{"pnpm":[{"version":"12.27.0"}]}"#)
+        await #expect(throws: MiseError.self) { try await mise.deleteVersion(plugin: "flutter", version: "stable") }
+        #expect(!runner.called(prefix: "uninstall -y flutter"))
+    }
+
     @Test func diskUsageSumsFilesAndReportsNothingForAMissingDirectory() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("mise-manager-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("bin"), withIntermediateDirectories: true)
