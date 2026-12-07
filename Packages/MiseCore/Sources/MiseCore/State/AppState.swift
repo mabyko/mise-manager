@@ -12,6 +12,7 @@ public struct PluginRow: Equatable, Sendable {
     public var installedVersions: [String]
     /// See `PluginSummary.unusedVersions`; nil = unknown.
     public var unusedVersions: [String]?
+    public var unusedUnknownReason: String?
     public var installPaths: [String: String]
     public var latestByLine: [String: String]
     public var sameMajorLatest: String?
@@ -22,7 +23,7 @@ public struct PluginRow: Equatable, Sendable {
 
     public init(
         name: String, activeGlobalVersion: String? = nil, installedVersions: [String] = [],
-        unusedVersions: [String]? = nil, installPaths: [String: String] = [:],
+        unusedVersions: [String]? = nil, unusedUnknownReason: String? = nil, installPaths: [String: String] = [:],
         latestByLine: [String: String] = [:], sameMajorLatest: String? = nil, releaseLatest: String? = nil,
         overallLatest: String? = nil, status: PluginStatus = .idle, error: String? = nil
     ) {
@@ -30,6 +31,7 @@ public struct PluginRow: Equatable, Sendable {
         self.activeGlobalVersion = activeGlobalVersion
         self.installedVersions = installedVersions
         self.unusedVersions = unusedVersions
+        self.unusedUnknownReason = unusedUnknownReason
         self.installPaths = installPaths
         self.latestByLine = latestByLine
         self.sameMajorLatest = sameMajorLatest
@@ -42,7 +44,8 @@ public struct PluginRow: Equatable, Sendable {
     public init(_ summary: PluginSummary) {
         self.init(
             name: summary.name, activeGlobalVersion: summary.activeGlobalVersion, installedVersions: summary.installedVersions,
-            unusedVersions: summary.unusedVersions, installPaths: summary.installPaths)
+            unusedVersions: summary.unusedVersions, unusedUnknownReason: summary.unusedUnknownReason,
+            installPaths: summary.installPaths)
         normalizeInstalled()
     }
 

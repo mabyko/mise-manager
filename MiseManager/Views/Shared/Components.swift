@@ -102,6 +102,10 @@ enum DeleteCopy {
 
     static let unknownUsage = "mise가 사용 여부를 확인하지 못해 삭제와 구버전 정리를 막았습니다."
 
+    static func cleanupBlocked(_ tools: [String]) -> String {
+        "mise가 사용 여부를 확인하지 못해 정리에서 제외했습니다: \(tools.joined(separator: ", "))"
+    }
+
     static let cleanupHelp = "같은 계열에 더 새 버전이 설치된 버전을 한 번에 삭제합니다. 전역 버전은 제외하고, mise가 미사용으로 확인한 버전만 삭제합니다"
 }
 

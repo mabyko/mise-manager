@@ -35,6 +35,7 @@ extension AppState {
             $0.activeGlobalVersion = found.activeGlobalVersion
             $0.installedVersions = found.installedVersions
             $0.unusedVersions = found.unusedVersions
+            $0.unusedUnknownReason = found.unusedUnknownReason
             $0.installPaths = found.installPaths
         }
         refreshVersionSizes()
