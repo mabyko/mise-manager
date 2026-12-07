@@ -99,8 +99,9 @@ enum Parsers {
         let prefix = "Failed to resolve tool version list for "
         var tools: [String: String] = [:]
         for line in stderr.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
-            if line.hasPrefix("mise ERROR") { return nil }
-            guard line.hasPrefix("mise WARN") else { continue }
+            // Any other warning or error, such as debug logging's `WARN [src:line] …`, trusts nothing.
+            guard line.contains("WARN") || line.contains("ERROR") else { continue }
+            guard line.hasPrefix("mise WARN") else { return nil }
             let message = line.dropFirst("mise WARN".count).drop(while: \.isWhitespace)
             guard message.hasPrefix(prefix), let colon = message.range(of: ": ") else { return nil }
             let tool = String(message[message.index(message.startIndex, offsetBy: prefix.count)..<colon.lowerBound])

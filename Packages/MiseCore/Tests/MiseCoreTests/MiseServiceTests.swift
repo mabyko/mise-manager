@@ -103,7 +103,12 @@ struct MiseServiceTests {
     @Test func aWarningThatNamesNoListedToolBlocksEveryTool() async throws {
         let runner = unresolvedFlutterRunner()
         // Unattributable: a warning without a tool, or one naming a tool absent from the listing.
-        for stderr in ["mise WARN  something else went wrong", Self.flutterWarning.replacingOccurrences(of: "for flutter:", with: "for dart:")] {
+        for stderr in [
+            "mise WARN  something else went wrong",
+            Self.flutterWarning.replacingOccurrences(of: "for flutter:", with: "for dart:"),
+            Self.flutterWarning.replacingOccurrences(of: "mise WARN ", with: "WARN [src/toolset/mod.rs:42]"),
+            Self.flutterWarning + "\nmise ERROR  something failed",
+        ] {
             runner.queue("ls --prunable --json", [CommandResult(
                 stdout: #"{"flutter":[{"version":"stable"}],"pnpm":[{"version":"12.26.0"}]}"#, stderr: stderr, exitCode: 0)])
             #expect(try await Mise(runner: runner).installedPlugins().map(\.unusedVersions) == [nil, nil])
