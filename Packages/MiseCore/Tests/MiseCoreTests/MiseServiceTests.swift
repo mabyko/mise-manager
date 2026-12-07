@@ -94,7 +94,7 @@ struct MiseServiceTests {
         let mise = Mise(runner: unresolvedFlutterRunner())
         #expect(try await mise.installedPlugins() == [
             PluginSummary(name: "flutter", activeGlobalVersion: "stable", installedVersions: ["stable"],
-                          unusedVersions: nil),
+                          unusedVersions: nil, unusedUnknownReason: Self.flutterReason),
             PluginSummary(name: "pnpm", activeGlobalVersion: "12.27.0", installedVersions: ["12.27.0", "12.26.0"],
                           unusedVersions: ["12.26.0"]),
         ])

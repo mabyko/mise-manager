@@ -93,6 +93,23 @@ enum Parsers {
         }
     }
 
+    /// `ls --prunable`'s stderr: tool → mise's reason for each `WARN Failed to resolve tool version
+    /// list for <tool>: <reason>`. Nil when any warning or error names no tool, so no answer is trusted.
+    static func parseUnresolvedTools(_ stderr: String) -> [String: String]? {
+        let prefix = "Failed to resolve tool version list for "
+        var tools: [String: String] = [:]
+        for line in stderr.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if line.hasPrefix("mise ERROR") { return nil }
+            guard line.hasPrefix("mise WARN") else { continue }
+            let message = line.dropFirst("mise WARN".count).drop(while: \.isWhitespace)
+            guard message.hasPrefix(prefix), let colon = message.range(of: ": ") else { return nil }
+            let tool = String(message[message.index(message.startIndex, offsetBy: prefix.count)..<colon.lowerBound])
+            guard !tool.isEmpty, !tool.contains(" ") else { return nil }
+            tools[tool] = String(message[colon.upperBound...])
+        }
+        return tools
+    }
+
     /// `plugins ls --user --outdated`: a plugin mise could not check only warns on stderr as
     /// `WARN <plugin>: <error>`, so such a line, or any error, fails the check. Other warnings
     /// (a config mise could not resolve, a deprecation) are not about plugins.

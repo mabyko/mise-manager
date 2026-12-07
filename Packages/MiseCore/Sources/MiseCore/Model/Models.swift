@@ -7,17 +7,20 @@ public struct PluginSummary: Equatable, Sendable {
     /// Installed versions that no tracked config or running process selects (`mise ls --prunable`).
     /// Nil when this mise could not tell.
     public var unusedVersions: [String]?
+    /// mise's reason when it named this tool as one it could not resolve; usage is then unknown.
+    public var unusedUnknownReason: String?
     /// Version → install directory, for disk usage.
     public var installPaths: [String: String]
 
     public init(
         name: String, activeGlobalVersion: String? = nil, installedVersions: [String] = [],
-        unusedVersions: [String]? = nil, installPaths: [String: String] = [:]
+        unusedVersions: [String]? = nil, unusedUnknownReason: String? = nil, installPaths: [String: String] = [:]
     ) {
         self.name = name
         self.activeGlobalVersion = activeGlobalVersion
         self.installedVersions = installedVersions
         self.unusedVersions = unusedVersions
+        self.unusedUnknownReason = unusedUnknownReason
         self.installPaths = installPaths
     }
 }

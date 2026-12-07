@@ -113,13 +113,23 @@ public struct Mise: Sendable {
             try await runOK(["ls", "--global", "--json"], fallback: "cannot read global tool versions").stdout)
     }
 
-    /// Installed versions that no tracked config or running process selects. A mise that cannot
-    /// answer yields nil instead of failing the tool list. So does a warning: when mise fails to
-    /// resolve a config's tool it still exits 0 and lists that config's versions as prunable.
-    func prunableVersions() async -> [String: [String]]? {
+    /// `versions`: installed versions that no tracked config or running process selects.
+    /// `unresolved`: tools mise warned it could not resolve, with its reason. mise still exits 0 and
+    /// lists such a tool's configured versions as prunable, so they are never trusted.
+    struct Prunable {
+        var versions: [String: [String]]
+        var unresolved: [String: String]
+    }
+
+    /// Nil when mise cannot answer, or warns about something it does not pin on a listed tool,
+    /// instead of failing the tool list.
+    func prunableVersions() async -> Prunable? {
         guard let result = try? await runner.runMise(["ls", "--prunable", "--json"]), result.exitCode == 0,
-              !result.stderr.contains("WARN") else { return nil }
-        return try? Parsers.parseInstalledPlugins(result.stdout)
+              let unresolved = Parsers.parseUnresolvedTools(result.stderr),
+              let versions = try? Parsers.parseInstalledPlugins(result.stdout),
+              // A warned name missing from the listing may be an alias of a listed tool: trust nothing.
+              unresolved.keys.allSatisfy({ versions[$0] != nil }) else { return nil }
+        return Prunable(versions: versions, unresolved: unresolved)
     }
 
     public func installedPlugins() async throws -> [PluginSummary] {
@@ -132,7 +142,8 @@ public struct Mise: Sendable {
             versions.isEmpty ? nil
                 : PluginSummary(
                     name: plugin, activeGlobalVersion: globals[plugin]?.first, installedVersions: versions,
-                    unusedVersions: prunable.map { $0[plugin] ?? [] }, installPaths: paths[plugin] ?? [:])
+                    unusedVersions: prunable.flatMap { $0.unresolved[plugin] == nil ? $0.versions[plugin] ?? [] : nil },
+                    unusedUnknownReason: prunable?.unresolved[plugin], installPaths: paths[plugin] ?? [:])
         }
         for (plugin, versions) in globals where installed[plugin]?.isEmpty != false && !versions.isEmpty {
             summaries.append(PluginSummary(name: plugin, activeGlobalVersion: versions.first, installedVersions: []))
@@ -193,7 +204,10 @@ public struct Mise: Sendable {
         guard let prunable = await prunableVersions() else {
             throw MiseError("mise could not tell whether \(spec) is in use; not deleted")
         }
-        guard prunable[plugin]?.contains(version) == true else { throw MiseError("\(spec) is in use; not deleted") }
+        if let reason = prunable.unresolved[plugin] {
+            throw MiseError("mise could not tell whether \(spec) is in use (\(reason)); not deleted")
+        }
+        guard prunable.versions[plugin]?.contains(version) == true else { throw MiseError("\(spec) is in use; not deleted") }
         return try await toolCommand(["uninstall", "-y", spec], plugin: plugin, version: version, fallback: "failed to uninstall \(spec)")
     }
 

@@ -260,18 +260,26 @@ private struct TrayCleanupAll: View {
             progress(run)
         } else if let run = state.bulkCleanup {
             result(run)
-        } else if confirming, !plan.isEmpty {
-            confirmation
-        } else if !plan.isEmpty {
-            offer
-        } else if blockedByUnknownUsage {
-            Text("mise가 사용 여부를 확인하지 못해 구버전을 정리할 수 없습니다.")
-                .font(.caption).foregroundStyle(.secondary)
+        } else {
+            if confirming, !plan.isEmpty {
+                confirmation
+            } else if !plan.isEmpty {
+                offer
+            }
+            if !blocked.isEmpty {
+                Text(DeleteCopy.cleanupBlocked(blocked.map { ToolName.short($0.name) }))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .help(blocked.compactMap { tool in tool.unusedUnknownReason.map { "\(tool.name): \($0)" } }.joined(separator: "\n"))
+            }
         }
     }
 
-    private var blockedByUnknownUsage: Bool {
-        state.plugins.contains { $0.unusedVersions == nil && ToolStatus.versionGroups($0).contains { $0.versions.contains(where: \.isSuperseded) } }
+    /// Tools left out because mise could not tell their usage: those with old versions, and any mise named.
+    private var blocked: [PluginRow] {
+        state.plugins.filter { tool in
+            tool.unusedVersions == nil
+                && (tool.unusedUnknownReason != nil || ToolStatus.versionGroups(tool).contains { $0.versions.contains(where: \.isSuperseded) })
+        }
     }
 
     private var offer: some View {
@@ -454,8 +462,11 @@ private struct TrayToolBlock: View {
         // Vendor lines such as temurin-21 already show in the version itself; only numeric lines get a column.
         let showSeries = groups.contains { $0.line?.first?.isNumber == true }
         return VStack(alignment: .leading, spacing: 8) {
-            if tool.unusedVersions == nil, tool.installedVersions.contains(where: { $0 != tool.activeGlobalVersion }) {
+            if tool.unusedVersions == nil, tool.unusedUnknownReason != nil || tool.installedVersions.contains(where: { $0 != tool.activeGlobalVersion }) {
                 Text(DeleteCopy.unknownUsage).font(.caption).foregroundStyle(.orange)
+                if let reason = tool.unusedUnknownReason {
+                    Text(reason).font(.caption2).foregroundStyle(.secondary).textSelection(.enabled)
+                }
             }
             if tool.installedVersions.isEmpty {
                 Text("설치된 버전이 없습니다.").font(.caption).foregroundStyle(.secondary)

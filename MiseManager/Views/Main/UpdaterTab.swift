@@ -96,8 +96,11 @@ struct ToolDetail: View {
         if tool.installedVersions.isEmpty {
             Text("설치된 버전이 없습니다.").foregroundStyle(.secondary)
         } else {
-            if tool.unusedVersions == nil, tool.installedVersions.contains(where: { $0 != tool.activeGlobalVersion }) {
+            if tool.unusedVersions == nil, tool.unusedUnknownReason != nil || tool.installedVersions.contains(where: { $0 != tool.activeGlobalVersion }) {
                 Text(DeleteCopy.unknownUsage).foregroundStyle(.orange)
+                if let reason = tool.unusedUnknownReason {
+                    Text(reason).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                }
             }
             ForEach(groups) { groupCard($0) }
         }
