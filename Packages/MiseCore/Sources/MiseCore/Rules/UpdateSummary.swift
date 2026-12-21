@@ -27,7 +27,7 @@ extension UpdateSummary {
 
     /// Names the first failure, so a `!` is explained without opening the panel.
     public func menuBarToolTip(checking: Bool) -> String {
-        let failure = errors.first.map { "확인 실패: " + String(($0.split(separator: "\n").first ?? "").prefix(80)) }
+        let failure = errors.first.map { String(($0.split(separator: "\n").first ?? "").prefix(80)) }
         let detail = checking ? "확인 중" : failure ?? (attention ? "일부 항목 미확인" : "확인 완료")
         return "Mise Manager · 업데이트 \(items.count)개 · \(detail)"
     }
@@ -61,8 +61,12 @@ extension AppState {
                                         from: Strings.Summary.installedSource, to: Strings.Summary.latestSource))
             }
         }
-        let errors = [toolsError, miseCurrentError, miseLatestError, pluginUpdatesError].compactMap { $0 }
-            + plugins.filter { $0.status == .error }.map { "\($0.name): \($0.error ?? Strings.ToolStatus.checkFailed)" }
+        var errors = [toolsError, miseCurrentError, miseLatestError, pluginUpdatesError].compactMap { $0 }
+            .map { "\(Strings.checkFailed): \($0)" }
+        for tool in plugins where tool.status == .error {
+            let title = "\(tool.name) \(ToolStatus.label(tool))"
+            errors.append(tool.error.map { "\(title): \($0)" } ?? title)
+        }
         let settled: Set<MiseStatusKey> = [.upToDate, .aheadOrCustom, .updateAvailable, .releaseWaiting]
         let unchecked = !toolsLoaded || toolsCheckedAt == nil || miseLatestCheckedAt == nil || pluginUpdatesCheckedAt == nil
             || !settled.contains(mise.key)

@@ -38,7 +38,7 @@ import Testing
         let failing = state.updateSummary
         #expect(failing.menuBarTitle(checking: false) == "!")
         #expect(failing.menuBarTitle(checking: true) == "…")
-        #expect(failing.menuBarToolTip(checking: false) == "Mise Manager · 업데이트 0개 · 확인 실패: node: network down")
+        #expect(failing.menuBarToolTip(checking: false) == "Mise Manager · 업데이트 0개 · node 확인 실패: network down")
 
         state.plugins = [PluginRow(name: "node", activeGlobalVersion: "22.14.0", installedVersions: ["22.14.0"],
                                    latestByLine: ["22": "22.15.0"], sameMajorLatest: "22.15.0", status: .done)]

@@ -40,6 +40,27 @@ public struct InstalledVersionGroup: Equatable, Sendable, Identifiable {
     public init(line: String?, versions: [InstalledVersion]) { self.line = line; self.versions = versions }
 }
 
+enum ToolActionFailure: Equatable, Sendable {
+    case install, switchGlobal, switchAfterInstall(String), delete(removed: [String])
+
+    var label: String {
+        switch self {
+        case .install: Strings.installFailed
+        case .switchGlobal, .switchAfterInstall: "전역 전환 실패"
+        case .delete: "삭제 실패"
+        }
+    }
+
+    var log: String {
+        switch self {
+        case .install: "install failed"
+        case .switchGlobal: "use failed"
+        case .switchAfterInstall(let version): "installed \(version) but switching global failed"
+        case .delete(let removed): removed.isEmpty ? "delete failed" : "delete failed after removing \(removed.joined(separator: ", "))"
+        }
+    }
+}
+
 /// Port of src/mainview/core/toolStatus.ts.
 public enum ToolStatus {
     /// Installed versions by line, newest line first and newest version first within it;
@@ -148,7 +169,7 @@ public enum ToolStatus {
 
     public static func label(_ plugin: PluginRow) -> String {
         switch plugin.status {
-        case .error: return Strings.ToolStatus.checkFailed
+        case .error: return plugin.actionFailure?.label ?? Strings.ToolStatus.checkFailed
         case .checking: return Strings.ToolStatus.checking
         case .updating: return Strings.ToolStatus.changing
         case .deleting: return Strings.ToolStatus.deleting

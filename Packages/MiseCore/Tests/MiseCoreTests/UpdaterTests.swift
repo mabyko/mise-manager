@@ -56,6 +56,8 @@ import Testing
         let node = state.plugin("node")
         #expect(node?.status == .error)
         #expect(node?.error == "use exploded")
+        #expect(node.map(ToolStatus.label) == "전역 전환 실패")
+        #expect(state.updateSummary.errors == ["node 전역 전환 실패: use exploded"])
         #expect(node?.installedVersions == ["22.15.0", "22.14.0"])
         #expect(state.logs[0].contains("installed 22.15.0 but switching global failed - use exploded"))
         #expect(!state.busy)
@@ -67,9 +69,33 @@ import Testing
         await state.updateToVersion("node", "22.15.0")
         #expect(!runner.called(prefix: "use"))
         #expect(state.plugin("node")?.status == .error)
+        #expect(state.plugin("node").map(ToolStatus.label) == "설치 실패")
+        #expect(state.updateSummary.menuBarToolTip(checking: false).contains("node 설치 실패: install exploded"))
         #expect(state.plugin("node")?.error == "install exploded")
         #expect(state.logs[0].contains("install failed - install exploded"))
         #expect(!state.busy)
+
+        runner.fail("latest node", "network down")
+        await state.retryCheck("node")
+        #expect(state.plugin("node").map(ToolStatus.label) == "확인 실패")
+        #expect(state.updateSummary.errors == ["node 확인 실패: network down"])
+    }
+
+    @Test func installErrorShowsTheReasonAndKeepsProgressInTheLog() async {
+        let (runner, state) = setup()
+        let reason = "config.toml changed during installation"
+        runner.fail("install -y node@22.15.0", "installing 1 tool\nmise ERROR \(reason)\nprevious lockfiles were preserved")
+        await state.installVersion("node", "22.15.0")
+        #expect(state.updateSummary.menuBarToolTip(checking: false).hasSuffix("node 설치 실패: \(reason)"))
+        #expect(state.logs[0].contains("installing 1 tool"))
+        #expect(state.plugin("node")?.error?.contains("previous lockfiles were preserved") == true)
+    }
+
+    @Test func aSecondErrorLineCannotHideTheFirstReason() async {
+        let (runner, state) = setup()
+        runner.fail("install -y node@22.15.0", "mise ERROR permission denied\nmise ERROR Version: 2026.12.14")
+        await state.installVersion("node", "22.15.0")
+        #expect(state.updateSummary.menuBarToolTip(checking: false).hasSuffix("node 설치 실패: permission denied"))
     }
 
     @Test func successfulUpdateReReadsTheRowFromMiseAndClearsAStaleError() async {
@@ -93,6 +119,7 @@ import Testing
         await state.useInstalledVersion("node", "22.14.0")
         #expect(state.logs[1].contains("switched global version to 22.14.0"))
         #expect(state.plugin("node")?.status == .error)
+        #expect(state.plugin("node").map(ToolStatus.label) == "확인 실패")
         #expect(state.plugin("node")?.error == "refresh failed after success - ls exploded")
         #expect(state.logs[0].contains("refresh failed after success - ls exploded"))
         #expect(!state.busy)
@@ -257,6 +284,7 @@ import Testing
         await state.deleteInstalledVersions("node", ["22.13.0", "22.12.0"])
         #expect(runner.count("uninstall -y node@22.12.0") == 1)
         #expect(state.plugin("node")?.status == .error)
+        #expect(state.plugin("node").map(ToolStatus.label) == "삭제 실패")
         await state.deleteInstalledVersions("node", ["22.12.0", "22.14.0"])
         #expect(state.logs.first?.contains("cannot delete active global version 22.14.0") == true)
     }
@@ -437,9 +465,14 @@ import Testing
         #expect(state.toolOperations.count == 2)
         #expect(state.progressLabel == "도구 2개 작업 중")
         #expect(state.progress == nil)
-        #expect(state.toolActionsDisabled("python"))
+        #expect(!state.toolActionsDisabled("python"))
+        let python = runner.pause("install -y python@1.1.0")
+        defer { python.resume.finish() }
+        let third = Task { await state.installVersion("python", "1.1.0") }
+        for await _ in python.started {}
+        #expect(state.toolOperations.count == 3)
+        #expect(state.progressLabel == "도구 3개 작업 중")
         let calls = runner.calls
-        await state.installVersion("python", "1.1.0")
         await state.installVersion("node", "24.0.0")
         await state.useInstalledVersion("node", "22.14.0")
         await state.deleteInstalledVersion("node", "22.15.0")
@@ -457,6 +490,9 @@ import Testing
         #expect(!state.pendingMiseUpdateConfirm)
         #expect(runner.calls == calls)
 
+        python.resume.finish()
+        await third.value
+        #expect(state.plugin("python")?.status == .done)
         bun.resume.finish()
         await second.value
         #expect(state.plugin("bun")?.status == .error)
@@ -465,7 +501,6 @@ import Testing
         #expect(state.progressLabel == Strings.installing("node@22.15.0"))
         #expect(state.toolActionsDisabled("node"))
         #expect(!state.toolActionsDisabled("python"))
-        await state.installVersion("python", "1.1.0")
         #expect(runner.count("install -y python@1.1.0") == 1)
 
         node.resume.finish()
@@ -508,42 +543,80 @@ import Testing
         #expect(!state.toolActionsDisabled("node"))
     }
 
+    private func waitForOperation(_ label: String, on name: String, in state: AppState) async {
+        for _ in 0..<10_000 {
+            if state.toolOperations[name] == label { return }
+            await Task.yield()
+        }
+        #expect(state.toolOperations[name] == label)
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
     func globalWritesWaitForEachOtherAndReleaseAfterFailure(cancelWaiting: Bool) async {
         let (runner, state) = setup()
-        state.plugins.append(PluginRow(name: "bun", activeGlobalVersion: "1.0.0", installedVersions: ["1.0.0"], status: .done))
+        state.plugins.append(PluginRow(name: "bun", activeGlobalVersion: "1.0.0", installedVersions: ["1.0.0", "1.1.0"], status: .done))
         runner.installed([("node", "22.14.0", ["22.14.0"]), ("bun", "1.0.0", ["1.0.0", "1.1.0"])])
         runner.fail("use -g -y node@22.14.0", "config write failed")
         let node = runner.pause("use -g -y node@22.14.0")
-        let bun = runner.pause("use -g -y bun@1.1.0")
-        defer { node.resume.finish(); bun.resume.finish() }
+        defer { node.resume.finish() }
         let first = Task { await state.useInstalledVersion("node", "22.14.0") }
         for await _ in node.started {}
-        let second = Task { await state.updateToVersion("bun", "1.1.0") }
-        // Yield to the second task until it is queued at the config write, never sleeping on a clock.
-        for _ in 0..<10_000 {
-            if !state.globalVersionWaiters.isEmpty { break }
-            await Task.yield()
-        }
-        #expect(state.globalVersionWaiters.count == 1)
-        #expect(runner.count("install -y bun@1.1.0") == 1)
+        let second = Task { await state.useInstalledVersion("bun", "1.1.0") }
+        await waitForOperation("bun@1.1.0 전역 전환 대기 중", on: "bun", in: state)
         #expect(runner.count("use -g -y bun@1.1.0") == 0)
-        if cancelWaiting { second.cancel() }
-        node.resume.finish()
-        if !cancelWaiting { for await _ in bun.started {} }
-        await first.value
-        #expect(state.plugin("node")?.status == .error)
-        if !cancelWaiting {
+        if cancelWaiting {
+            state.cancelToolAction("bun")
+            await second.value
+            #expect(!state.toolActionsDisabled("bun"))
             #expect(state.busy)
-            #expect(state.globalVersionChanging)
         }
-        bun.resume.finish()
+        node.resume.finish()
+        await first.value
         await second.value
-        #expect(!state.globalVersionChanging)
-        #expect(state.globalVersionWaiters.isEmpty)
+        #expect(state.plugin("node").map(ToolStatus.label) == "전역 전환 실패")
         #expect(!state.busy)
         #expect(runner.count("use -g -y bun@1.1.0") == (cancelWaiting ? 0 : 1))
-        #expect(state.plugin("bun")?.installedVersions.contains("1.1.0") == true)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func globalSwitchWaitsForInstallsAndBlocksLaterInstalls(cancelSwitch: Bool) async {
+        let (runner, state) = setup()
+        state.plugins += ["bun", "pnpm"].map {
+            PluginRow(name: $0, activeGlobalVersion: "1.0.0", installedVersions: ["1.0.0"], status: .done)
+        }
+        runner.installed([("node", "22.14.0", ["22.14.0", "22.15.0"]),
+                          ("bun", "1.0.0", ["1.0.0", "1.1.0"]), ("pnpm", "1.0.0", ["1.0.0", "1.1.0"])])
+        let node = runner.pause("install -y node@22.15.0")
+        let bun = runner.pause("use -g -y bun@1.1.0")
+        defer { node.resume.finish(); bun.resume.finish() }
+        let first = Task { await state.installVersion("node", "22.15.0") }
+        for await _ in node.started {}
+        let second = Task { await state.updateToVersion("bun", "1.1.0") }
+        await waitForOperation("bun@1.1.0 전역 전환 대기 중", on: "bun", in: state)
+        #expect(runner.count("install -y bun@1.1.0") == 1)
+        #expect(!runner.called(prefix: "use -g"))
+
+        let third = Task { await state.installVersion("pnpm", "1.1.0") }
+        await waitForOperation("pnpm@1.1.0 설치 대기 중", on: "pnpm", in: state)
+        #expect(!runner.called(prefix: "install -y pnpm"))
+        if cancelSwitch {
+            state.cancelToolAction("bun")
+            await second.value
+            await third.value
+            #expect(!runner.called(prefix: "use -g"))
+            #expect(state.toolActionsDisabled("node"))
+            node.resume.finish()
+        } else {
+            node.resume.finish()
+            for await _ in bun.started {}
+            #expect(!runner.called(prefix: "install -y pnpm"))
+            bun.resume.finish()
+        }
+        await first.value
+        await second.value
+        await third.value
+        #expect(runner.count("install -y pnpm@1.1.0") == 1)
+        #expect(!state.busy)
     }
 
     @Test func reloadRecordsALoadErrorAndSkipsChecksAndAGoodLoadChecksEveryTool() async {

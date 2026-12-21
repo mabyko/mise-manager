@@ -14,7 +14,7 @@ struct StatusBar: View {
             }
             Text(state.progressLabel)
             if !state.busy, !errors.isEmpty {
-                Button("확인 실패 \(errors.count)건") { state.activeTab = .updates }
+                Button("오류 \(errors.count)건") { state.activeTab = .updates }
                     .buttonStyle(.link).foregroundStyle(.red)
                     .help(errors.joined(separator: "\n"))
             }

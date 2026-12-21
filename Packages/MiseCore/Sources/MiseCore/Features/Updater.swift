@@ -141,12 +141,12 @@ extension AppState {
         }
     }
 
-    /// One mutation per tool, at most two tools at once; re-read the row from mise whether
+    /// One mutation per tool; re-read the row from mise whether
     /// or not the command succeeded, so whatever mise actually did is what the table shows.
     /// The action runs in its own task so `cancelToolAction` can stop it (and mise's process group).
     func runToolAction(
         _ name: String, status: PluginStatus, label: String,
-        action: @escaping @MainActor () async throws -> Void, okLog: @autoclosure () -> String, failLog: () -> String
+        action: @escaping @MainActor () async throws -> Void, okLog: @autoclosure () -> String, failure: @autoclosure () -> ToolActionFailure
     ) async {
         guard !toolActionsDisabled(name), let before = plugin(name), !Task.isCancelled else { return }
         setBusy(false)
@@ -169,8 +169,12 @@ extension AppState {
             // (partially applied command) must not keep stale candidates.
             let row = try? await refreshPlugin(name)
             if let row, before.baseVersion != row.baseVersion { updatePlugin(name) { $0.clearCandidates() } }
-            updatePlugin(name) { $0.status = .error; $0.error = error.localizedDescription }
-            addLog("\(name): \(failLog()) - \(error.localizedDescription)")
+            let failed = failure()
+            let message = error.localizedDescription
+            // mise also sends progress to stderr. Keep the transcript in the log, lead with the error in the UI.
+            let detail = message.range(of: "mise ERROR ").map { String(message[$0.upperBound...]) } ?? message
+            updatePlugin(name) { $0.status = .error; $0.actionFailure = failed; $0.error = detail }
+            addLog("\(name): \(failed.log) - \(message)")
             return
         }
         if !task.isCancelled { addLog("\(name): \(okLog())") }
@@ -196,8 +200,8 @@ extension AppState {
     public func installVersion(_ name: String, _ version: String) async {
         await runToolAction(
             name, status: .updating, label: Strings.installing("\(name)@\(version)"),
-            action: { [self] in _ = try await mise.install(plugin: name, version: version) },
-            okLog: "installed \(version).", failLog: { "install failed" })
+            action: { [self] in try await installTool(name, version: version) },
+            okLog: "installed \(version).", failure: .install)
     }
 
     public func seriesUpdateSwitchesGlobal(_ plugin: PluginRow, _ version: String) -> Bool {
@@ -214,22 +218,21 @@ extension AppState {
     public func useInstalledVersion(_ name: String, _ version: String) async {
         await runToolAction(
             name, status: .updating, label: Strings.using("\(name)@\(version)"),
-            action: { [self] in try await switchGlobalVersion(name, version) },
-            okLog: "switched global version to \(version).", failLog: { "use failed" })
+            action: { [self] in try await switchGlobalVersion(name, version: version) },
+            okLog: "switched global version to \(version).", failure: .switchGlobal)
     }
 
     /// "Update to X": install then switch global. The old version stays installed.
     public func updateToVersion(_ name: String, _ version: String) async {
-        var failLog = "install failed"
+        var failure = ToolActionFailure.install
         await runToolAction(
             name, status: .updating, label: Strings.updating("\(name)@\(version)"),
             action: { [self] in
-                _ = try await mise.install(plugin: name, version: version)
-                failLog = "installed \(version) but switching global failed"
-                toolOperations[name] = Strings.using("\(name)@\(version)")
-                try await switchGlobalVersion(name, version)
+                try await installTool(name, version: version)
+                failure = .switchAfterInstall(version)
+                try await switchGlobalVersion(name, version: version)
             },
-            okLog: "updated to \(version) (installed + switched global).", failLog: { failLog })
+            okLog: "updated to \(version) (installed + switched global).", failure: failure)
     }
 
     public func deleteInstalledVersion(_ name: String, _ version: String) async {
@@ -263,23 +266,28 @@ extension AppState {
                 }
             },
             okLog: deleted.isEmpty ? "nothing left to clean up." : "deleted \(deleted.joined(separator: ", ")).",
-            failLog: { deleted.isEmpty ? "delete failed" : "delete failed after removing \(deleted.joined(separator: ", "))" })
+            failure: .delete(removed: deleted))
         return deleted
     }
 
-    /// All tools share the same global config; only this short write step is serialized.
-    func switchGlobalVersion(_ name: String, _ version: String) async throws {
-        if globalVersionChanging {
-            await withCheckedContinuation { globalVersionWaiters.append($0) }
-        } else {
-            globalVersionChanging = true
+    private func installTool(_ name: String, version: String) async throws {
+        let spec = "\(name)@\(version)"
+        try await toolConfigQueue.run(.install, onWait: {
+            toolOperations[name] = "\(spec) 설치 대기 중"
+        }) {
+            toolOperations[name] = Strings.installing(spec)
+            _ = try await mise.install(plugin: name, version: version)
         }
-        defer {
-            if globalVersionWaiters.isEmpty { globalVersionChanging = false }
-            else { globalVersionWaiters.removeFirst().resume() }
+    }
+
+    private func switchGlobalVersion(_ name: String, version: String) async throws {
+        let spec = "\(name)@\(version)"
+        try await toolConfigQueue.run(.switchGlobal, onWait: {
+            toolOperations[name] = "\(spec) 전역 전환 대기 중"
+        }) {
+            toolOperations[name] = Strings.using(spec)
+            _ = try await mise.useGlobal(plugin: name, version: version)
         }
-        try Task.checkCancellation()
-        _ = try await mise.useGlobal(plugin: name, version: version)
     }
 
     // MARK: Confirm dialogs

@@ -85,7 +85,7 @@ struct TrayPanelView: View {
     private var attention: some View {
         Button { open(.updates) } label: {
             Text(checking ? state.progressLabel
-                 : summary.errors.isEmpty ? "미확인 항목 있음 · 앱에서 확인 →" : "일부 확인 실패 · 앱에서 확인 →")
+                 : summary.errors.isEmpty ? "미확인 항목 있음 · 앱에서 확인 →" : "일부 작업 실패 · 앱에서 확인 →")
                 .font(.callout)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(8)
@@ -623,7 +623,7 @@ private struct TrayToolBlock: View {
     @ViewBuilder private var status: some View {
         let label = ToolStatus.label(tool)
         switch tool.status {
-        case .error: Pill(text: label, tint: .red)
+        case .error: Pill(text: label, tint: .red).help(tool.error ?? label)
         default:
             if !updates.isEmpty, tool.status == .done {
                 Pill(text: "업데이트 \(updates.count)", tint: .orange)
