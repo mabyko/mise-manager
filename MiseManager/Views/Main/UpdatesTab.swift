@@ -8,7 +8,7 @@ struct UpdatesTab: View {
     var body: some View {
         Page {
             if !summary.errors.isEmpty {
-                ErrorCard(title: "일부 항목을 확인하지 못했습니다.") {
+                ErrorCard(title: "일부 작업에 실패했습니다.") {
                     ForEach(summary.errors, id: \.self) { Text("• \($0)").foregroundStyle(.secondary).textSelection(.enabled) }
                 }
             } else if summary.attention {

@@ -18,7 +18,10 @@ public struct PluginRow: Equatable, Sendable {
     public var sameMajorLatest: String?
     public var releaseLatest: String?
     public var overallLatest: String?
-    public var status: PluginStatus
+    public var status: PluginStatus {
+        didSet { if status != .error { actionFailure = nil } }
+    }
+    var actionFailure: ToolActionFailure?
     public var error: String?
 
     public init(
@@ -165,8 +168,7 @@ public enum PluginUrlDialog: Equatable, Sendable {
     /// The running action of each tool in `toolOperations`, for cancelling it.
     var toolTasks: [String: Task<Void, Error>] = [:]
     public var busy: Bool { globalBusy || !toolOperations.isEmpty }
-    @ObservationIgnored var globalVersionChanging = false
-    @ObservationIgnored var globalVersionWaiters: [CheckedContinuation<Void, Never>] = []
+    let toolConfigQueue = ToolConfigQueue()
     /// Real percentage when one exists (N/M plugin checks); nil = indeterminate.
     private var globalProgress: Double? = 0
     public var progress: Double? { toolOperations.isEmpty ? globalProgress : nil }
@@ -214,7 +216,7 @@ public enum PluginUrlDialog: Equatable, Sendable {
     // MARK: Busy / progress
 
     public func toolActionsDisabled(_ name: String) -> Bool {
-        globalBusy || updateCheckRunning || toolOperations[name] != nil || toolOperations.count >= 2
+        globalBusy || updateCheckRunning || toolOperations[name] != nil
     }
 
     public func setBusy(_ nextBusy: Bool, _ label: String = Strings.ready, progress nextProgress: Double? = nil) {

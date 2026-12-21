@@ -123,7 +123,7 @@ struct ToolDetail: View {
     @ViewBuilder private var statusNote: some View {
         switch tool.status {
         case .error:
-            ErrorCard(title: "도구 정보를 확인하지 못했습니다.", message: tool.error) {
+            ErrorCard(title: "\(tool.name) \(label)", message: tool.error) {
                 Button("다시 확인") { Task { await state.retryCheck(tool.name) } }.disabled(disabled)
             }
         case .checking, .updating, .deleting:
